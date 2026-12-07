@@ -53,13 +53,18 @@ it('shares the initial gate/list request and preserves filters across server pag
   expect(screen.getAllByRole('button', { name: /View details for/ })).toHaveLength(20);
   expect(axiosMock.history.get).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'List view' }));
-  await userEvent.type(screen.getByLabelText('Search by name'), 'shared');
-  await userEvent.selectOptions(screen.getByLabelText('Creation context'), 'course');
-  await userEvent.type(screen.getByLabelText('Applicable course key'), 'course-v1:org+course+run');
-  await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'recent');
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
   await waitFor(() => expect(axiosMock.history.get).toHaveLength(2));
-  expect(axiosMock.history.get[1].params).toMatchObject({
+  await userEvent.click(screen.getByRole('button', { name: /Creation context: All contexts/ }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Course' }));
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(3));
+  await userEvent.type(screen.getByLabelText('Applicable course key'), 'course-v1:org+course+run');
+  await userEvent.tab();
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(4));
+  await userEvent.click(screen.getByRole('button', { name: /Sort by: Name A–Z/ }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Recently added' }));
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(5));
+  expect(axiosMock.history.get[4].params).toMatchObject({
     search: 'shared',
     context_type: 'course',
     course_key: 'course-v1:org+course+run',
@@ -69,23 +74,23 @@ it('shares the initial gate/list request and preserves filters across server pag
   await screen.findByRole('table');
   await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
   expect(await screen.findByRole('button', { name: /View details for Last result/ })).toBeInTheDocument();
-  expect(axiosMock.history.get[2].params).toMatchObject({
+  expect(axiosMock.history.get[5].params).toMatchObject({
     search: 'shared',
     context_type: 'course',
     course_key: 'course-v1:org+course+run',
     ordering: '-created_at',
     page: 2,
   });
-  await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'updated');
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-  await waitFor(() => expect(axiosMock.history.get).toHaveLength(4));
-  expect(axiosMock.history.get[3].params).toMatchObject({ ordering: '-updated_at', page: 1 });
+  await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently added/ }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Last updated' }));
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(7));
+  expect(axiosMock.history.get[6].params).toMatchObject({ ordering: '-updated_at', page: 1 });
   expect(axiosMock.history.post).toHaveLength(0);
   expect(axiosMock.history.patch).toHaveLength(0);
   expect(screen.queryByRole('button', { name: /Create|Edit|Delete|Archive|View As/ })).not.toBeInTheDocument();
 });
 
-it('shows an empty available catalog and addresses a server-rejected course key without hiding the filters', async () => {
+it('shows empty states, addresses a server-rejected course key, and clears filters', async () => {
   axiosMock.onGet(url()).reply(config =>
     config.params.course_key === 'bad'
       ? [400, { course_key: ['Enter a valid course key.'] }]
@@ -96,16 +101,62 @@ it('shows an empty available catalog and addresses a server-rejected course key 
       <CatalogPage />
     </AdminWrapper>,
   );
-  expect(await screen.findByText('No configurations match these filters.')).toBeInTheDocument();
+  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Applicable course key'), 'bad');
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await userEvent.tab();
   expect(await screen.findByText('Enter a valid course key.')).toBeInTheDocument();
   expect(screen.getByLabelText('Applicable course key')).toHaveAttribute('aria-invalid', 'true');
   await userEvent.clear(screen.getByLabelText('Applicable course key'));
   await userEvent.type(screen.getByLabelText('Applicable course key'), 'course-v1:other+course+run');
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-  expect(await screen.findByText('No configurations match these filters.')).toBeInTheDocument();
+  await userEvent.tab();
+  expect(await screen.findByRole('status')).toHaveTextContent('No apps match your filters.');
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Applicable course key')).toHaveValue('');
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
+});
+
+it('offers a way out of an out-of-range page instead of claiming an empty catalog', async () => {
+  axiosMock.onGet(url()).reply(config =>
+    config.params.page === 2
+      ? [200, { count: 21, next: null, previous: 'previous', results: [] }]
+      : [200, { count: 21, next: 'next', previous: null, results: Array.from({ length: 20 }, () => row) }]
+  );
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
+  expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
+  expect(screen.queryByText('No LTI apps yet.')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  const table = await screen.findByRole('table');
+  expect(within(table).getAllByRole('row')).toHaveLength(21);
+  expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
+});
+
+it('truncates a long course context in grid view while keeping the full value available', async () => {
+  const courseKey = 'course-v1:VeryLongOrganization+VeryLongCourse+VeryLongRunName';
+  axiosMock.onGet(url()).reply(200, {
+    count: 1,
+    next: null,
+    previous: null,
+    results: [{ ...row, context: { type: 'course', key: courseKey } }],
+  });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+  const context = await screen.findByTitle(`Course — ${courseKey}`);
+  expect(context).toHaveClass('text-truncate');
+  expect(context).toHaveTextContent(courseKey);
 });
 
 it('shows allowlisted detail, copies only the configuration UUID, and handles clipboard failure', async () => {

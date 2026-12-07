@@ -19,10 +19,11 @@ export default function AdminWrapper({ children }: { children: ReactNode; }) {
       </Helmet>
       <Header isHiddenMainMenu />
       <Container as="main" size="xl" className="py-4">
-        <h1>{intl.formatMessage(messages.title)}</h1>
-        {availability.data?.state === 'available' ? children : (
+        <h1 className="mb-4">{intl.formatMessage(messages.title)}</h1>
+        {availability.isSuccess ? children : (
           <CatalogStatus
-            result={availability.data}
+            error={availability.error}
+            isPending={availability.isPending}
             isFetching={availability.isFetching}
             retry={() => {
               void availability.refetch();

@@ -1,22 +1,23 @@
 import { Alert, Button, Spinner } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
-import { CatalogResult } from './data/types';
+import { catalogFailure } from './data/apiHooks';
 import messages from './messages';
 
-export default function CatalogStatus({ result, retry, isFetching }: {
-  result?: CatalogResult;
+export default function CatalogStatus({ error, isPending, retry, isFetching }: {
+  error?: unknown;
+  isPending: boolean;
   retry: () => void;
   isFetching: boolean;
 }) {
   const intl = useIntl();
-  if (!result) {
+  if (isPending) {
     return <Spinner animation="border" screenReaderText={intl.formatMessage(messages.loading)} />;
   }
-  if (result.state === 'available') { return null; }
+  const failure = catalogFailure(error);
   return (
-    <Alert variant={result.state === 'unavailable' ? 'warning' : 'info'}>
-      <p>{intl.formatMessage(messages[result.state])}</p>
-      {result.state === 'unavailable' && (
+    <Alert variant={failure.state === 'unavailable' ? 'warning' : 'info'}>
+      <p>{intl.formatMessage(messages[failure.state])}</p>
+      {failure.state === 'unavailable' && (
         <Button variant="outline-primary" disabled={isFetching} onClick={retry}>
           {intl.formatMessage(messages.retry)}
         </Button>

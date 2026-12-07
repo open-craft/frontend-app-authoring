@@ -1,3 +1,4 @@
+import { camelCaseObject } from '@edx/frontend-platform';
 import {
   act,
   initializeMocks,
@@ -17,9 +18,11 @@ import {
   getReusableConfigurationUrl,
   getReusableConfigurations,
   getReusableConfigurationsUrl,
+  MalformedResponseError,
   updateReusableConfiguration,
 } from './api';
 import {
+  catalogFailure,
   reusableCatalogOptions,
   reusableLtiQueryKeys,
   useCreateReusableConfiguration,
@@ -73,55 +76,53 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     },
   });
   expect(result).toMatchObject({
-    state: 'available',
-    page: {
-      count: 3,
-      next: 'next-page',
-      previous: null,
-      results: [{ canManage: false }, { canManage: true }, { version: null, context: null, canManage: false }],
-    },
+    count: 3,
+    next: 'next-page',
+    previous: null,
+    results: [{ canManage: false }, { canManage: true }, { version: null, context: null, canManage: false }],
   });
 });
 
 it('treats an empty page as available, including an unknown version filter', async () => {
   axiosMock.onGet(url()).reply(200, empty);
-  expect(await getReusableConfigurations({ version: 'unknown' })).toEqual({ state: 'available', page: empty });
+  expect(await getReusableConfigurations({ version: 'unknown' })).toEqual(empty);
 });
 
-it('distinguishes collection 404 from a missing detail without poisoning availability', async () => {
+it('distinguishes collection 404 from a missing detail without poisoning the cached catalog', async () => {
   axiosMock.onGet(url()).replyOnce(404).onGet(url()).reply(200, empty);
-  expect(await getReusableConfigurations()).toEqual({ state: 'unsupported' });
+  await expect(getReusableConfigurations()).rejects.toMatchObject({ response: { status: 404 } });
   await queryClient.fetchQuery(reusableCatalogOptions());
   axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(404);
   await expect(getReusableConfiguration(row.config_id)).rejects.toMatchObject({ response: { status: 404 } });
-  expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual({ state: 'available', page: empty });
+  expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual(empty);
 });
 
-it.each([401, 403])('maps real HTTP %s to unauthorized without sticky negative availability', async status => {
+it.each([401, 403])('maps real HTTP %s to unauthorized without a sticky negative result', async status => {
   axiosMock.onGet(url()).replyOnce(status).onGet(url()).reply(200, empty);
   const wrapper = makeQueryClientWrapper(queryClient);
   const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-  await waitFor(() => expect(first.result.current.data).toEqual({ state: 'unauthorized' }));
+  await waitFor(() => expect(first.result.current.isError).toBe(true));
+  expect(catalogFailure(first.result.current.error)).toEqual({ state: 'unauthorized' });
   first.rerender();
   expect(axiosMock.history.get).toHaveLength(1);
   first.unmount();
   const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-  await waitFor(() => expect(second.result.current.data).toEqual({ state: 'available', page: empty }));
+  await waitFor(() => expect(second.result.current.data).toEqual(empty));
   expect(axiosMock.history.get).toHaveLength(2);
 });
 
 it.each(
   [
-    ['500', 'server'],
-    ['network', 'server'],
-    ['timeout', 'timeout'],
-    ['HTML', 'shape'],
-    ['missing results', 'shape'],
-    ['wrong results', 'shape'],
-    ['invalid permission', 'shape'],
-    ['invalid envelope', 'shape'],
+    ['500', false],
+    ['network', false],
+    ['timeout', false],
+    ['HTML', true],
+    ['missing results', true],
+    ['wrong results', true],
+    ['invalid permission', true],
+    ['invalid envelope', true],
   ] as const,
-)('makes %s retryable and recovers on refetch', async (failure, reason) => {
+)('classifies %s as retryable and recovers on refetch', async (failure, malformed) => {
   const handler = axiosMock.onGet(url());
   if (failure === '500') {
     handler.replyOnce(500);
@@ -143,11 +144,15 @@ it.each(
   const { result } = renderHook(() => useReusableCatalogAvailability(), {
     wrapper: makeQueryClientWrapper(queryClient),
   });
-  await waitFor(() => expect(result.current.data).toEqual({ state: 'unavailable', retryable: true, reason }));
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(catalogFailure(result.current.error)).toEqual({ state: 'unavailable' });
+  if (malformed) {
+    expect(result.current.error).toBeInstanceOf(MalformedResponseError);
+  }
   await act(async () => {
     await result.current.refetch();
   });
-  await waitFor(() => expect(result.current.data).toEqual({ state: 'available', page: empty }));
+  await waitFor(() => expect(result.current.data).toEqual(empty));
   expect(axiosMock.history.get).toHaveLength(2);
 });
 
@@ -165,23 +170,18 @@ it.each(['retry', 'remount'])(
         await Promise.resolve();
       });
       act(() => cancelSignIn());
-      await waitFor(() =>
-        expect(first.result.current.data).toEqual({
-          state: 'unavailable',
-          retryable: true,
-          reason: 'server',
-        })
-      );
+      await waitFor(() => expect(first.result.current.isError).toBe(true));
+      expect(catalogFailure(first.result.current.error)).toEqual({ state: 'unavailable' });
       expect(axiosMock.history.get).toHaveLength(0);
       if (recovery === 'retry') {
         await act(async () => {
           await first.result.current.refetch();
         });
-        await waitFor(() => expect(first.result.current.data).toEqual({ state: 'available', page: empty }));
+        await waitFor(() => expect(first.result.current.data).toEqual(empty));
       } else {
         first.unmount();
         const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-        await waitFor(() => expect(second.result.current.data).toEqual({ state: 'available', page: empty }));
+        await waitFor(() => expect(second.result.current.data).toEqual(empty));
       }
       expect(axiosMock.history.get).toHaveLength(1);
     } finally {
@@ -193,30 +193,30 @@ it.each(['retry', 'remount'])(
 
 it('shares availability and default list requests, reuses remounted cache, and keys filter changes', async () => {
   axiosMock.onGet(url()).reply(200, page);
+  const expected = camelCaseObject(page);
   const wrapper = makeQueryClientWrapper(queryClient);
   const gate = renderHook(() => useReusableCatalogAvailability(), { wrapper });
   const list = renderHook(() => useReusableCatalog({ page: 1, ordering: 'name' }), { wrapper });
-  await waitFor(() => expect(list.result.current.data?.state).toBe('available'));
+  await waitFor(() => expect(list.result.current.data).toEqual(expected));
   expect(gate.result.current.data).toEqual(list.result.current.data);
   list.rerender();
   list.unmount();
   const remount = renderHook(() => useReusableCatalog(), { wrapper });
-  await waitFor(() => expect(remount.result.current.data?.state).toBe('available'));
+  await waitFor(() => expect(remount.result.current.data).toEqual(expected));
   expect(axiosMock.history.get).toHaveLength(1);
   const filtered = renderHook(() => useReusableCatalog({ ordering: 'updated', search: 'other' }), { wrapper });
-  await waitFor(() => expect(filtered.result.current.data?.state).toBe('available'));
+  await waitFor(() => expect(filtered.result.current.data).toEqual(expected));
   expect(axiosMock.history.get).toHaveLength(2);
   expect(axiosMock.history.get[1].params).toMatchObject({ ordering: '-updated_at', search: 'other' });
 });
 
-it('reuses unsupported results within the freshness window', async () => {
+it('classifies a collection 404 as unsupported without refetching on rerender', async () => {
   axiosMock.onGet(url()).reply(404);
   const wrapper = makeQueryClientWrapper(queryClient);
   const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-  await waitFor(() => expect(first.result.current.data).toEqual({ state: 'unsupported' }));
-  first.unmount();
-  const second = renderHook(() => useReusableCatalog(), { wrapper });
-  await waitFor(() => expect(second.result.current.data).toEqual({ state: 'unsupported' }));
+  await waitFor(() => expect(first.result.current.isError).toBe(true));
+  expect(catalogFailure(first.result.current.error)).toEqual({ state: 'unsupported' });
+  first.rerender();
   expect(axiosMock.history.get).toHaveLength(1);
 });
 
@@ -257,7 +257,7 @@ it('retrieves released detail and writes snake-case protocol members without cha
 it('returns one-time credentials only from create; mutations invalidate lists and preserve server field errors', async () => {
   const credentials = { client_key: 'once', client_secret: 'secret' };
   axiosMock.onPost(url()).replyOnce(201, { ...detail, one_time_credentials: credentials });
-  queryClient.setQueryData(reusableLtiQueryKeys.list(), { state: 'available', page: empty });
+  queryClient.setQueryData(reusableLtiQueryKeys.list(), empty);
   const wrapper = makeQueryClientWrapper(queryClient);
   const create = renderHook(() => useCreateReusableConfiguration(), { wrapper });
   await act(async () => {
@@ -270,8 +270,8 @@ it('returns one-time credentials only from create; mutations invalidate lists an
     expect(response.oneTimeCredentials).toEqual({ clientKey: 'once', clientSecret: 'secret' });
   });
   expect(queryClient.getQueryState(reusableLtiQueryKeys.list())?.isInvalidated).toBe(true);
-  expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual({ state: 'available', page: empty });
-  queryClient.setQueryData(reusableLtiQueryKeys.list(), { state: 'available', page: empty });
+  expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual(empty);
+  queryClient.setQueryData(reusableLtiQueryKeys.list(), empty);
   const update = renderHook(() => useUpdateReusableConfiguration(), { wrapper });
   axiosMock.onPatch(getReusableConfigurationUrl(row.config_id)).replyOnce(200, detail);
   await act(async () => {

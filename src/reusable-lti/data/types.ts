@@ -1,8 +1,12 @@
 // CMS reusable serializers at 81765a6; converted rows may have no version or context.
 export type LtiVersion = 'lti_1p1' | 'lti_1p3';
+
 export type ConfigurationContext = { type: 'course' | 'organization' | 'site'; key?: string; };
+
 export type AgsMode = 'disabled' | 'declarative' | 'programmatic';
+
 export type ToolKeyMode = 'public_key' | 'keyset_url';
+
 export interface CatalogRow {
   configId: string;
   name: string;
@@ -15,6 +19,7 @@ export interface CatalogRow {
   nrpsEnabled: boolean;
   context: ConfigurationContext | null;
 }
+
 export interface PlacementDefaults {
   displayName: string;
   enableGrading: boolean;
@@ -29,6 +34,7 @@ export interface PlacementDefaults {
   customParameters: string[];
   hideExternalTool: boolean;
 }
+
 export interface Privacy {
   shareUsername: boolean;
   shareFullName: boolean;
@@ -36,6 +42,7 @@ export interface Privacy {
   dataSharingNotice: string;
   requireUserConfirmation: boolean;
 }
+
 export interface ConfigurationDetail extends CatalogRow, PlacementDefaults {
   description: string;
   launchUrl: string | null;
@@ -50,15 +57,18 @@ export interface ConfigurationDetail extends CatalogRow, PlacementDefaults {
   // Absent on released CMS; not consumed by the authoring-only surface.
   registrationUrls?: { loginUrl?: string; jwksUrl?: string; accessTokenUrl?: string; };
 }
+
 export interface CreateConfigurationResponse extends ConfigurationDetail {
   oneTimeCredentials?: { clientKey: string; clientSecret: string; };
 }
+
 export interface ServicesInput {
   deepLinkingEnabled?: boolean;
   deepLinkingLaunchUrl?: string | null;
   agsMode?: AgsMode;
   nrpsEnabled?: boolean;
 }
+
 interface EditableConfiguration {
   name?: string;
   description?: string | null;
@@ -66,6 +76,7 @@ interface EditableConfiguration {
   defaults?: Partial<PlacementDefaults>;
   privacy?: Partial<Privacy>;
 }
+
 export interface Lti13Settings {
   launchUrl: string;
   oidcUrl: string;
@@ -74,6 +85,7 @@ export interface Lti13Settings {
   toolPublicKey?: string;
   toolKeysetUrl?: string;
 }
+
 export type CreateConfigurationInput =
   & EditableConfiguration
   & {
@@ -84,11 +96,13 @@ export type CreateConfigurationInput =
     | { version: 'lti_1p1'; lti1p1: { launchUrl: string; clientKey?: string; clientSecret?: string; }; lti1p3?: never; }
     | { version: 'lti_1p3'; lti1p3: Lti13Settings & { clientId?: string; deploymentId?: string; }; lti1p1?: never; }
   );
+
 // Ordinary edits deliberately exclude identity and converted-row repair.
 export interface UpdateConfigurationInput extends EditableConfiguration {
   lti1p1?: { launchUrl?: string; };
   lti1p3?: Partial<Lti13Settings>;
 }
+
 export interface CatalogQuery {
   search?: string;
   contextType?: ConfigurationContext['type'];
@@ -97,14 +111,17 @@ export interface CatalogQuery {
   ordering?: 'recent' | 'name' | 'updated';
   page?: number;
 }
+
 export interface CatalogPage {
   count: number;
   next: string | null;
   previous: string | null;
   results: CatalogRow[];
 }
-export type CatalogResult =
-  | { state: 'available'; page: CatalogPage; }
+
+export type CatalogView = 'list' | 'grid';
+
+export type CatalogFailure =
   | { state: 'unsupported'; }
   | { state: 'unauthorized'; }
-  | { state: 'unavailable'; retryable: true; reason: 'timeout' | 'server' | 'shape'; courseKeyError?: string; };
+  | { state: 'unavailable'; courseKeyError?: string; };
