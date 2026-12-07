@@ -1,0 +1,46 @@
+// Released 81765a6 wire fixtures shared by HTTP and catalog journey tests.
+export const row = {
+  config_id: '1e770d62-84b7-450a-b9fa-5f7426a190c1',
+  name: 'Shared tool',
+  version: 'lti_1p3',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+  can_manage: false,
+  deep_linking_enabled: false,
+  ags_mode: 'declarative',
+  nrps_enabled: false,
+  context: { type: 'site' },
+};
+export const page = { count: 1, next: null, previous: null, results: [row] };
+export const empty = { count: 0, next: null, previous: null, results: [] };
+export const detail = {
+  ...row,
+  description: '',
+  launch_url: 'https://tool.example/launch',
+  oidc_url: 'https://tool.example/login',
+  redirect_uris: [],
+  tool_key_mode: 'public_key',
+  tool_key_configured: true,
+  client_id: 'client',
+  deployment_id: 'deployment',
+  deep_linking_launch_url: '',
+  display_name: 'LTI Consumer',
+  enable_grading: false,
+  grade_weight: 1,
+  accept_grades_after_due_date: false,
+  open_tool_in: 'iframe',
+  inline_height: 800,
+  modal_height: 80,
+  modal_width: 80,
+  launch_button_text: '',
+  send_extra_parameters: false,
+  custom_parameters: [],
+  hide_external_tool: false,
+  privacy: {
+    share_username: false,
+    share_full_name: false,
+    share_email: false,
+    data_sharing_notice: '',
+    require_user_confirmation: true,
+  },
+};
