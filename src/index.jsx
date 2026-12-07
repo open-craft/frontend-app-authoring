@@ -39,6 +39,7 @@ import CourseRerun from './course-rerun';
 import { TaxonomyLayout, TaxonomyDetailPage, TaxonomyListPage, CompetencyManagementPage } from './taxonomy';
 import { ContentTagsDrawer } from './content-tags-drawer';
 import AccessibilityPage from './accessibility-page';
+import { AdminWrapper, CatalogPage, REUSABLE_LTI_PATH } from './reusable-lti';
 import { ToastProvider } from './generic/toast-context';
 import { addStudioLoginRedirectInterceptor, shouldRetryQuery } from './generic/studio-login-redirect';
 import StudioLoginModal from './generic/studio-login-redirect/StudioLoginModal';
@@ -103,6 +104,16 @@ const App = () => {
         <Route path="/legacy/preview-changes/:usageKey" element={<PreviewChangesEmbed />} />
         <Route path="/course/:courseId/*" element={<CourseAuthoringRoutes />} />
         <Route path="/course_rerun/:courseId" element={<CourseRerun />} />
+        {getConfig().ENABLE_REUSABLE_LTI_CONFIGURATIONS === 'true' && (
+          <Route
+            path={REUSABLE_LTI_PATH}
+            element={
+              <AdminWrapper>
+                <CatalogPage />
+              </AdminWrapper>
+            }
+          />
+        )}
         {getConfig().ENABLE_ACCESSIBILITY_PAGE === 'true' && (
           <Route path="/accessibility" element={<AccessibilityPage />} />
         )}
@@ -183,6 +194,7 @@ initialize({
         TERMS_OF_SERVICE_URL: process.env.TERMS_OF_SERVICE_URL || null,
         PRIVACY_POLICY_URL: process.env.PRIVACY_POLICY_URL || null,
         ENABLE_ACCESSIBILITY_PAGE: process.env.ENABLE_ACCESSIBILITY_PAGE || 'false',
+        ENABLE_REUSABLE_LTI_CONFIGURATIONS: process.env.ENABLE_REUSABLE_LTI_CONFIGURATIONS || 'false',
         NOTIFICATION_FEEDBACK_URL: process.env.NOTIFICATION_FEEDBACK_URL || null,
         ENABLE_UNIT_PAGE: process.env.ENABLE_UNIT_PAGE || 'false',
         ENABLE_ASSETS_PAGE: process.env.ENABLE_ASSETS_PAGE || 'false',
