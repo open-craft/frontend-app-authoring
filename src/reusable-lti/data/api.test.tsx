@@ -140,9 +140,17 @@ it('distinguishes collection 404 from a missing detail without poisoning availab
   expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual({ state: 'available', page: empty });
 });
 
-it.each([401, 403])('maps %s to unauthorized without exposing rows', async status => {
-  axiosMock.onGet(url()).reply(status);
-  expect(await getReusableConfigurations()).toEqual({ state: 'unauthorized' });
+it.each([401, 403])('maps real HTTP %s to unauthorized without sticky negative availability', async status => {
+  axiosMock.onGet(url()).replyOnce(status).onGet(url()).reply(200, empty);
+  const wrapper = makeQueryClientWrapper(queryClient);
+  const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+  await waitFor(() => expect(first.result.current.data).toEqual({ state: 'unauthorized' }));
+  first.rerender();
+  expect(axiosMock.history.get).toHaveLength(1);
+  first.unmount();
+  const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+  await waitFor(() => expect(second.result.current.data).toEqual({ state: 'available', page: empty }));
+  expect(axiosMock.history.get).toHaveLength(2);
 });
 
 it.each(
@@ -186,29 +194,45 @@ it.each(
   expect(axiosMock.history.get).toHaveLength(2);
 });
 
-it('does not retain a session error as negative availability across mounts', async () => {
-  const removeInterceptor = addStudioLoginRedirectInterceptor();
-  try {
-    startSignIn();
-    axiosMock.onGet(url()).reply(200, empty);
-    const wrapper = makeQueryClientWrapper(queryClient);
-    const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-    // Let the interceptor hold the request, then simulate dismissing the sign-in dialog.
-    await act(async () => {
-      await Promise.resolve();
-    });
-    act(() => cancelSignIn());
-    await waitFor(() => expect(first.result.current.data).toEqual({ state: 'unauthorized' }));
-    expect(axiosMock.history.get).toHaveLength(0);
-    first.unmount();
-    const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-    await waitFor(() => expect(second.result.current.data).toEqual({ state: 'available', page: empty }));
-    expect(axiosMock.history.get).toHaveLength(1);
-  } finally {
-    removeInterceptor();
-    resetStudioLoginRedirect();
-  }
-});
+it.each(['retry', 'remount'])(
+  'treats interceptor-only session failure as retryable unavailable and recovers on %s',
+  async recovery => {
+    const removeInterceptor = addStudioLoginRedirectInterceptor();
+    try {
+      startSignIn();
+      axiosMock.onGet(url()).reply(200, empty);
+      const wrapper = makeQueryClientWrapper(queryClient);
+      const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+      // Let the interceptor hold the request, then simulate dismissing the sign-in dialog.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      act(() => cancelSignIn());
+      await waitFor(() =>
+        expect(first.result.current.data).toEqual({
+          state: 'unavailable',
+          retryable: true,
+          reason: 'server',
+        })
+      );
+      expect(axiosMock.history.get).toHaveLength(0);
+      if (recovery === 'retry') {
+        await act(async () => {
+          await first.result.current.refetch();
+        });
+        await waitFor(() => expect(first.result.current.data).toEqual({ state: 'available', page: empty }));
+      } else {
+        first.unmount();
+        const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+        await waitFor(() => expect(second.result.current.data).toEqual({ state: 'available', page: empty }));
+      }
+      expect(axiosMock.history.get).toHaveLength(1);
+    } finally {
+      removeInterceptor();
+      resetStudioLoginRedirect();
+    }
+  },
+);
 
 it('shares availability and default list requests, reuses remounted cache, and keys filter changes', async () => {
   axiosMock.onGet(url()).reply(200, page);

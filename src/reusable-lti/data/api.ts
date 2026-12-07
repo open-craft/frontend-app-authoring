@@ -62,10 +62,13 @@ export async function getReusableConfigurations(query: CatalogQuery = {}): Promi
     return { state: 'available', page: camelCaseObject(data) as CatalogPage };
   } catch (error) {
     if (
-      isStudioSessionError(error) || isStudioUnauthorizedError(error)
+      isStudioUnauthorizedError(error)
       || (isAxiosError(error) && error.response?.status === 403)
     ) {
       return { state: 'unauthorized' };
+    }
+    if (isStudioSessionError(error)) {
+      return { state: 'unavailable', retryable: true, reason: 'server' };
     }
     if (isAxiosError(error) && error.response?.status === 404) {
       return { state: 'unsupported' };
