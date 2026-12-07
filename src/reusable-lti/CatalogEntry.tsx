@@ -2,7 +2,7 @@ import { getConfig } from '@edx/frontend-platform';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { Button } from '@openedx/paragon';
 import { Link } from 'react-router-dom';
-import { useReusableCatalogAvailability } from './data/apiHooks';
+import { catalogFailure, useReusableCatalogAvailability } from './data/apiHooks';
 import messages from './messages';
 
 export const REUSABLE_LTI_PATH = '/lti/configurations';
@@ -10,10 +10,10 @@ export const REUSABLE_LTI_PATH = '/lti/configurations';
 function AvailableEntry() {
   const intl = useIntl();
   const availability = useReusableCatalogAvailability();
-  if (!availability.data || ['unsupported', 'unauthorized'].includes(availability.data.state)) {
-    return null;
-  }
-  if (availability.data.state === 'unavailable') {
+  if (availability.isError) {
+    if (catalogFailure(availability.error).state !== 'unavailable') {
+      return null;
+    }
     return (
       <div>
         <Button disabled>{intl.formatMessage(messages.entryUnavailable)}</Button>
@@ -28,6 +28,9 @@ function AvailableEntry() {
         </Button>
       </div>
     );
+  }
+  if (!availability.isSuccess) {
+    return null;
   }
   return <Link to={REUSABLE_LTI_PATH}>{intl.formatMessage(messages.title)}</Link>;
 }

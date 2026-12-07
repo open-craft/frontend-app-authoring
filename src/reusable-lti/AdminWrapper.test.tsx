@@ -33,7 +33,7 @@ it.each([
     </>,
   );
   expect(await screen.findByText(new RegExp(String(copy)))).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Reusable LTI configurations' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
   expect(screen.queryByText('Catalog content')).not.toBeInTheDocument();
   expect(screen.getByText('Top-level Studio header')).toBeInTheDocument();
   expect(screen.getByText('Studio footer')).toBeInTheDocument();
@@ -54,7 +54,7 @@ it('renders a disabled entry and retry after a transient failure, then shares th
   expect(await screen.findByRole('button', { name: /temporarily unavailable/ })).toBeDisabled();
   await userEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
   expect(await screen.findByText('Catalog content')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Reusable LTI configurations' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'LTI Apps' })).toHaveAttribute(
     'href',
     '/lti/configurations',
   );

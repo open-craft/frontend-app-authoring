@@ -1,4 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { isStudioSessionError, isStudioUnauthorizedError } from '@src/generic/studio-login-redirect';
 import {
   catalogParameters,
   createReusableConfiguration,
@@ -6,7 +8,7 @@ import {
   getReusableConfiguration,
   updateReusableConfiguration,
 } from './api';
-import { CatalogQuery, UpdateConfigurationInput } from './types';
+import { CatalogFailure, CatalogQuery, UpdateConfigurationInput } from './types';
 
 export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
@@ -15,12 +17,37 @@ export const reusableLtiQueryKeys = {
   detail: (configId: string) => [...reusableLtiQueryKeys.all, 'detail', configId] as const,
 };
 
+/** Small domain mapping from a failed query to the catalog states the UI renders. */
+export function catalogFailure(error: unknown): CatalogFailure {
+  if (isStudioUnauthorizedError(error) || (isAxiosError(error) && error.response?.status === 403)) {
+    return { state: 'unauthorized' };
+  }
+  if (isStudioSessionError(error)) {
+    return { state: 'unavailable' };
+  }
+  if (isAxiosError(error)) {
+    if (error.response?.status === 404) {
+      return { state: 'unsupported' };
+    }
+    if (error.response?.status === 400) {
+      const fieldError = error.response.data?.course_key;
+      const text = Array.isArray(fieldError)
+        ? fieldError.filter((item): item is string => typeof item === 'string').join(' ')
+        : fieldError;
+      if (typeof text === 'string') {
+        return { state: 'unavailable', courseKeyError: text };
+      }
+    }
+  }
+  return { state: 'unavailable' };
+}
+
 export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
   queryOptions({
     queryKey: reusableLtiQueryKeys.list(query),
     queryFn: () => getReusableConfigurations(query),
-    // Share successful/unsupported responses across mounts, but retry transient/auth states on focus or remount.
-    staleTime: cached => ['available', 'unsupported'].includes(cached.state.data?.state ?? '') ? 60_000 : 0,
+    // Successful pages are shared across mounts; failed requests are retried on remount, never cached as results.
+    staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: false,
   });

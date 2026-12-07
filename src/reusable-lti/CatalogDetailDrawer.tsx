@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, Button, Sheet, Spinner } from '@openedx/paragon';
+import { Alert, Button, Icon, IconButton, Sheet, Spinner } from '@openedx/paragon';
+import { Close } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { isAxiosError } from 'axios';
 import { useReusableConfiguration } from './data/apiHooks';
-import { ConfigurationDetail } from './data/types';
+import { ConfigurationDetail, Privacy } from './data/types';
 import { accessLabel, contextLabel, versionLabel } from './ConfigurationMetadata';
 import messages from './messages';
 
@@ -32,14 +33,15 @@ const detailFields = [
   'sendExtraParameters',
   'customParameters',
   'hideExternalTool',
-] as const;
+] as const satisfies readonly (keyof ConfigurationDetail)[];
+
 const privacyFields = [
   'shareUsername',
   'shareFullName',
   'shareEmail',
   'dataSharingNotice',
   'requireUserConfirmation',
-] as const;
+] as const satisfies readonly (keyof Privacy)[];
 
 function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
   const intl = useIntl();
@@ -77,7 +79,7 @@ function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
       {copyStatus && <p role="status">{intl.formatMessage(messages[copyStatus])}</p>}
       <dl className="mt-4">
         <dt>{intl.formatMessage(messages.context)}</dt>
-        <dd>{contextLabel(detail, intl)}</dd>
+        <dd className="text-break">{contextLabel(detail, intl)}</dd>
         <dt>{intl.formatMessage(messages.version)}</dt>
         <dd>{versionLabel(detail, intl)}</dd>
         <dt>{intl.formatMessage(messages.access)}</dt>
@@ -116,8 +118,14 @@ export default function CatalogDetailDrawer({ configId, onClose }: { configId: s
     <Sheet show position="right" onClose={onClose}>
       <section role="dialog" aria-modal="true" aria-labelledby="lti-detail-heading" className="p-4">
         <div className="d-flex justify-content-between align-items-start">
-          <h2 id="lti-detail-heading">{intl.formatMessage(messages.details)}</h2>
-          <Button variant="outline-primary" onClick={onClose}>{intl.formatMessage(messages.close)}</Button>
+          <h2 id="lti-detail-heading" className="mr-3 mb-0 h3 text-nowrap">{intl.formatMessage(messages.details)}</h2>
+          <IconButton
+            src={Close}
+            iconAs={Icon}
+            size="inline"
+            alt={intl.formatMessage(messages.close)}
+            onClick={onClose}
+          />
         </div>
         {detail.isPending ?
           <Spinner animation="border" screenReaderText={intl.formatMessage(messages.loading)} />

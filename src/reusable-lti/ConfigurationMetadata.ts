@@ -1,6 +1,14 @@
 import { IntlShape } from '@edx/frontend-platform/i18n';
+import { Business, InfoOutline, Public, School } from '@openedx/paragon/icons';
 import { CatalogRow } from './data/types';
 import messages from './messages';
+
+export const contextIcon = (row: CatalogRow) => {
+  if (!row.context) {
+    return InfoOutline;
+  }
+  return { course: School, organization: Business, site: Public }[row.context.type];
+};
 
 export const contextLabel = (row: CatalogRow, intl: IntlShape): string =>
   row.context
