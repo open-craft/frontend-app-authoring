@@ -107,4 +107,4 @@ export type CatalogResult =
   | { state: 'available'; page: CatalogPage; }
   | { state: 'unsupported'; }
   | { state: 'unauthorized'; }
-  | { state: 'unavailable'; retryable: true; reason: 'timeout' | 'server' | 'shape'; };
+  | { state: 'unavailable'; retryable: true; reason: 'timeout' | 'server' | 'shape'; courseKeyError?: string; };

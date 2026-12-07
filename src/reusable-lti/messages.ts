@@ -36,4 +36,344 @@ export default defineMessages({
     defaultMessage: "Reusable LTI configurations (temporarily unavailable)",
     description: "Disabled catalog entry while the CMS request has a transient failure.",
   },
+  search: {
+    id: 'reusable-lti.search',
+    defaultMessage: "Search by name",
+    description: "Label for the server-side name-only catalog search.",
+  },
+  contextType: {
+    id: 'reusable-lti.contextType',
+    defaultMessage: "Creation context",
+    description: "Label for filtering by configuration creation context.",
+  },
+  allContexts: {
+    id: 'reusable-lti.allContexts',
+    defaultMessage: "All contexts",
+    description: "Unfiltered creation context option.",
+  },
+  course: {
+    id: 'reusable-lti.course',
+    defaultMessage: "Course",
+    description: "A course-scoped reusable configuration.",
+  },
+  organization: {
+    id: 'reusable-lti.organization',
+    defaultMessage: "Organization",
+    description: "An organization-scoped reusable configuration.",
+  },
+  site: {
+    id: 'reusable-lti.site',
+    defaultMessage: "Site",
+    description: "A site-scoped reusable configuration.",
+  },
+  courseKey: {
+    id: 'reusable-lti.courseKey',
+    defaultMessage: "Applicable course key",
+    description: "Filter by course applicability, not ownership.",
+  },
+  courseKeyHelp: {
+    id: 'reusable-lti.courseKeyHelp',
+    defaultMessage: "Includes configurations applicable to this course, not only configurations owned by it.",
+    description: "Help for the course applicability filter.",
+  },
+  ordering: {
+    id: 'reusable-lti.ordering',
+    defaultMessage: "Sort by",
+    description: "Label for server-side catalog ordering.",
+  },
+  recent: {
+    id: 'reusable-lti.recent',
+    defaultMessage: "Recently added",
+    description: "Sort configurations by newest creation date.",
+  },
+  name: {
+    id: 'reusable-lti.name',
+    defaultMessage: "Name",
+    description: "Configuration name label and alphabetical sort option.",
+  },
+  updated: {
+    id: 'reusable-lti.updated',
+    defaultMessage: "Last updated",
+    description: "Sort configurations by most recent update.",
+  },
+  apply: {
+    id: 'reusable-lti.apply',
+    defaultMessage: "Apply filters",
+    description: "Submit catalog search, filters and ordering.",
+  },
+  empty: {
+    id: 'reusable-lti.empty',
+    defaultMessage: "No configurations match these filters.",
+    description: "Empty catalog page, not evidence of an unsupported endpoint.",
+  },
+  list: {
+    id: 'reusable-lti.list',
+    defaultMessage: "List view",
+    description: "Button to display configurations as a table.",
+  },
+  grid: {
+    id: 'reusable-lti.grid',
+    defaultMessage: "Grid view",
+    description: "Button to display configurations as cards.",
+  },
+  configurationId: {
+    id: 'reusable-lti.configurationId',
+    defaultMessage: "Configuration ID",
+    description: "The reusable configuration UUID, not the client or deployment ID.",
+  },
+  context: {
+    id: 'reusable-lti.context',
+    defaultMessage: "Context",
+    description: "Creation scope shown for a reusable configuration.",
+  },
+  version: {
+    id: 'reusable-lti.version',
+    defaultMessage: "LTI version",
+    description: "LTI protocol version label.",
+  },
+  createdAt: {
+    id: 'reusable-lti.createdAt',
+    defaultMessage: "Created",
+    description: "Creation timestamp of a reusable configuration.",
+  },
+  updatedAt: {
+    id: 'reusable-lti.updatedAt',
+    defaultMessage: "Updated",
+    description: "Last modification timestamp of a reusable configuration.",
+  },
+  access: {
+    id: 'reusable-lti.access',
+    defaultMessage: "Access",
+    description: "Per-row management authority returned by the CMS.",
+  },
+  canManage: {
+    id: 'reusable-lti.canManage',
+    defaultMessage: "Can manage",
+    description: "The API allows management of this row; wizard actions ship separately.",
+  },
+  readOnly: {
+    id: 'reusable-lti.readOnly',
+    defaultMessage: "Read only",
+    description: "The API makes this configuration visible but does not permit management.",
+  },
+  needsConfiguration: {
+    id: 'reusable-lti.needsConfiguration',
+    defaultMessage: "Needs configuration",
+    description: "Configuration has no assigned context or protocol version; no edit action is offered.",
+  },
+  viewDetails: {
+    id: 'reusable-lti.viewDetails',
+    defaultMessage: "View details for {name} ({id})",
+    description: "Accessible button name disambiguating duplicate configuration names by UUID.",
+  },
+  details: {
+    id: 'reusable-lti.details',
+    defaultMessage: "Configuration details",
+    description: "Heading for the read-only reusable configuration drawer.",
+  },
+  close: {
+    id: 'reusable-lti.close',
+    defaultMessage: "Close details",
+    description: "Button closing the configuration drawer.",
+  },
+  readiness: {
+    id: 'reusable-lti.readiness',
+    defaultMessage: "Saved · Not yet available for launches",
+    description: "Exact readiness label for the authoring-only release; no runtime integration yet.",
+  },
+  copyId: {
+    id: 'reusable-lti.copyId',
+    defaultMessage: "Copy configuration ID",
+    description: "Copies only the reusable configuration UUID.",
+  },
+  copied: {
+    id: 'reusable-lti.copied',
+    defaultMessage: "Configuration ID copied.",
+    description: "Success status after copying the configuration UUID.",
+  },
+  copyFailed: {
+    id: 'reusable-lti.copyFailed',
+    defaultMessage: "Could not copy the configuration ID. Select and copy the ID manually.",
+    description: "Clipboard failure message, including unavailable browser clipboard access.",
+  },
+  detailMissing: {
+    id: 'reusable-lti.detailMissing',
+    defaultMessage: "This configuration is no longer available to you.",
+    description: "A detail 404 is a missing or invisible row, not site unavailability.",
+  },
+  detailFailed: {
+    id: 'reusable-lti.detailFailed',
+    defaultMessage: "Configuration details could not be loaded. Please try again.",
+    description: "Retryable error in the detail drawer.",
+  },
+  notProvided: {
+    id: 'reusable-lti.notProvided',
+    defaultMessage: "Not provided",
+    description: "A missing, blank or empty API value; never invent a default.",
+  },
+  yes: {
+    id: 'reusable-lti.yes',
+    defaultMessage: "Yes",
+    description: "A true stored configuration setting.",
+  },
+  no: {
+    id: 'reusable-lti.no',
+    defaultMessage: "No",
+    description: "A false stored configuration setting.",
+  },
+  count: {
+    id: 'reusable-lti.count',
+    defaultMessage: "{count, plural, one {# configuration} other {# configurations}}",
+    description: "Total count returned by the filtered catalog endpoint.",
+  },
+  pagination: {
+    id: 'reusable-lti.pagination',
+    defaultMessage: "Configuration pages",
+    description: "Accessible label for catalog pagination navigation.",
+  },
+  description: {
+    id: 'reusable-lti.description',
+    defaultMessage: "Description",
+    description: "Description of the reusable configuration.",
+  },
+  launchUrl: {
+    id: 'reusable-lti.launchUrl',
+    defaultMessage: "Tool launch URL",
+    description: "Tool-owned launch URL, not a platform setup endpoint.",
+  },
+  oidcUrl: {
+    id: 'reusable-lti.oidcUrl',
+    defaultMessage: "Tool OIDC login URL",
+    description: "Tool-owned login initiation URL, not a platform setup endpoint.",
+  },
+  redirectUris: {
+    id: 'reusable-lti.redirectUris',
+    defaultMessage: "Tool redirect URIs",
+    description: "Stored tool redirect URIs.",
+  },
+  toolKeyMode: {
+    id: 'reusable-lti.toolKeyMode',
+    defaultMessage: "Tool key mode",
+    description: "Method used to supply the tool public key.",
+  },
+  toolKeyConfigured: {
+    id: 'reusable-lti.toolKeyConfigured',
+    defaultMessage: "Tool key configured",
+    description: "Stored key presence, not validity or launch readiness.",
+  },
+  clientId: {
+    id: 'reusable-lti.clientId',
+    defaultMessage: "Client ID",
+    description: "Read-only LTI 1.3 client identity, not the configuration UUID.",
+  },
+  deploymentId: {
+    id: 'reusable-lti.deploymentId',
+    defaultMessage: "Deployment ID",
+    description: "Read-only LTI 1.3 deployment identity, not the configuration UUID.",
+  },
+  deepLinkingEnabled: {
+    id: 'reusable-lti.deepLinkingEnabled',
+    defaultMessage: "Deep Linking enabled",
+    description: "Stored LTI Advantage service setting.",
+  },
+  deepLinkingLaunchUrl: {
+    id: 'reusable-lti.deepLinkingLaunchUrl',
+    defaultMessage: "Tool Deep Linking launch URL",
+    description: "Tool-owned URL for content selection.",
+  },
+  agsMode: {
+    id: 'reusable-lti.agsMode',
+    defaultMessage: "Assignment and Grade Services mode",
+    description: "Stored LTI Advantage grade service mode.",
+  },
+  nrpsEnabled: {
+    id: 'reusable-lti.nrpsEnabled',
+    defaultMessage: "Names and Role Provisioning enabled",
+    description: "Stored LTI Advantage roster service setting.",
+  },
+  displayName: {
+    id: 'reusable-lti.displayName',
+    defaultMessage: "Placement display name",
+    description: "Stored default placement display name.",
+  },
+  enableGrading: {
+    id: 'reusable-lti.enableGrading',
+    defaultMessage: "Grading enabled",
+    description: "Stored grading default.",
+  },
+  gradeWeight: {
+    id: 'reusable-lti.gradeWeight',
+    defaultMessage: "Grade weight",
+    description: "Stored placement grade weight.",
+  },
+  acceptGradesAfterDueDate: {
+    id: 'reusable-lti.acceptGradesAfterDueDate',
+    defaultMessage: "Accept grades after due date",
+    description: "Stored placement grading default.",
+  },
+  openToolIn: {
+    id: 'reusable-lti.openToolIn',
+    defaultMessage: "Open tool in",
+    description: "Stored launch presentation default.",
+  },
+  inlineHeight: {
+    id: 'reusable-lti.inlineHeight',
+    defaultMessage: "Inline height (pixels)",
+    description: "Stored inline iframe height.",
+  },
+  modalHeight: {
+    id: 'reusable-lti.modalHeight',
+    defaultMessage: "Modal height (%)",
+    description: "Stored modal height percentage.",
+  },
+  modalWidth: {
+    id: 'reusable-lti.modalWidth',
+    defaultMessage: "Modal width (%)",
+    description: "Stored modal width percentage.",
+  },
+  launchButtonText: {
+    id: 'reusable-lti.launchButtonText',
+    defaultMessage: "Launch button text",
+    description: "Stored placement button text; blank means not provided.",
+  },
+  sendExtraParameters: {
+    id: 'reusable-lti.sendExtraParameters',
+    defaultMessage: "Send extra parameters",
+    description: "Stored extra-parameter setting.",
+  },
+  customParameters: {
+    id: 'reusable-lti.customParameters',
+    defaultMessage: "Custom parameters",
+    description: "Stored key=value parameter strings; preserve their case and content.",
+  },
+  hideExternalTool: {
+    id: 'reusable-lti.hideExternalTool',
+    defaultMessage: "Hide external tool",
+    description: "Stored placement visibility default; not a configuration lifecycle state.",
+  },
+  shareUsername: {
+    id: 'reusable-lti.shareUsername',
+    defaultMessage: "Share username",
+    description: "Stored privacy setting.",
+  },
+  shareFullName: {
+    id: 'reusable-lti.shareFullName',
+    defaultMessage: "Share full name",
+    description: "Stored privacy setting.",
+  },
+  shareEmail: {
+    id: 'reusable-lti.shareEmail',
+    defaultMessage: "Share email",
+    description: "Stored privacy setting.",
+  },
+  dataSharingNotice: {
+    id: 'reusable-lti.dataSharingNotice',
+    defaultMessage: "Data sharing notice",
+    description: "Stored privacy notice text.",
+  },
+  requireUserConfirmation: {
+    id: 'reusable-lti.requireUserConfirmation',
+    defaultMessage: "Require user confirmation",
+    description: "Stored privacy confirmation setting.",
+  },
 });

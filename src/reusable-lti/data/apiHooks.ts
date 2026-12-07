@@ -3,6 +3,7 @@ import {
   catalogParameters,
   createReusableConfiguration,
   getReusableConfigurations,
+  getReusableConfiguration,
   updateReusableConfiguration,
 } from './api';
 import { CatalogQuery, UpdateConfigurationInput } from './types';
@@ -11,6 +12,7 @@ export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
   lists: () => [...reusableLtiQueryKeys.all, 'list'] as const,
   list: (query: CatalogQuery = {}) => [...reusableLtiQueryKeys.lists(), catalogParameters(query)] as const,
+  detail: (configId: string) => [...reusableLtiQueryKeys.all, 'detail', configId] as const,
 };
 
 export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
@@ -25,6 +27,14 @@ export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
 
 export const useReusableCatalog = (query: CatalogQuery = {}) => useQuery(reusableCatalogOptions(query));
 export const useReusableCatalogAvailability = useReusableCatalog;
+
+export const useReusableConfiguration = (configId: string) =>
+  useQuery({
+    queryKey: reusableLtiQueryKeys.detail(configId),
+    queryFn: () => getReusableConfiguration(configId),
+    staleTime: 0,
+    retry: false,
+  });
 
 /** Return detail (including one-time credentials) to the caller; invalidate, never insert it into list caches. */
 export const useCreateReusableConfiguration = () => {
