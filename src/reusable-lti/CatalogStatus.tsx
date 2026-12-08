@@ -14,6 +14,7 @@ export default function CatalogStatus({ error, isPending, retry, isFetching }: {
     return <Spinner animation="border" screenReaderText={intl.formatMessage(messages.loading)} />;
   }
   const failure = catalogFailure(error);
+  if (failure.state === 'validation' || failure.state === 'invalidPage') { return null; }
   return (
     <Alert variant={failure.state === 'unavailable' ? 'warning' : 'info'}>
       <p>{intl.formatMessage(messages[failure.state])}</p>
