@@ -19,16 +19,19 @@ beforeEach(() => {
   setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
 });
 
-it('renders the top-level Studio chrome around its children', () => {
+it('renders the top-level Studio chrome and hides the entry without probing when the rollout flag is off', () => {
+  setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'false' });
   render(
     <AdminWrapper>
       <p>Catalog content</p>
+      <CatalogEntry />
     </AdminWrapper>,
   );
   expect(screen.getByText('Top-level Studio header')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'LTI Apps', level: 1 })).toBeInTheDocument();
   expect(screen.getByText('Catalog content')).toBeInTheDocument();
   expect(screen.getByText('Studio footer')).toBeInTheDocument();
+  expect(screen.queryByRole('link')).not.toBeInTheDocument();
   expect(axiosMock.history.get).toHaveLength(0);
 });
 
@@ -49,11 +52,4 @@ it('recovers the entry and the page from one shared transient failure', async ()
   expect(await screen.findByRole('link', { name: 'LTI Apps' })).toHaveAttribute('href', '/lti/configurations');
   expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
   expect(axiosMock.history.get).toHaveLength(2);
-});
-
-it('does not probe the CMS or offer an entry when the rollout flag is off', () => {
-  setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'false' });
-  render(<CatalogEntry />);
-  expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  expect(axiosMock.history.get).toHaveLength(0);
 });
