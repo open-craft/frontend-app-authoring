@@ -1,6 +1,15 @@
-import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ButtonGroup, Dropdown, Form, Icon, SearchField } from '@openedx/paragon';
-import { Check, GridView, ListView } from '@openedx/paragon/icons';
+import {
+  ChangeEvent,
+  ComponentType,
+  KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Dropdown, Form, Icon, IconButton, SearchField } from '@openedx/paragon';
+import { FilterList, GridView, ListView } from '@openedx/paragon/icons';
 import { debounce } from 'lodash';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CATALOG_PAGE_SIZE } from './data/api';
@@ -12,30 +21,38 @@ type FilterOption = {
   label: string;
 };
 
-function FilterDropdown({ id, label, selected, options, onSelect }: {
+function FilterDropdown({ id, label, selected, options, onSelect, icon, size }: {
   id: string;
   label: string;
   selected: string;
   options: FilterOption[];
   onSelect: (value: string) => void;
+  icon?: ComponentType;
+  size?: 'sm';
 }) {
   const selectedLabel = options.find(option => option.value === selected)?.label ?? options[0].label;
   return (
-    <Dropdown className="mr-3 mb-2">
+    <Dropdown>
       <Dropdown.Toggle
         id={id}
         variant="outline-primary"
+        size={size}
+        className="d-inline-flex align-items-center"
         aria-label={`${label}: ${selectedLabel}`}
       >
+        {icon && <Icon src={icon} className="mr-2" />}
         {selectedLabel}
       </Dropdown.Toggle>
-      <Dropdown.Menu>
+      <Dropdown.Menu role="menu" aria-label={label}>
         {options.map(option => (
-          <Dropdown.Item key={option.value} role="menuitem" onClick={() => onSelect(option.value)}>
-            <span className="d-flex align-items-center justify-content-between">
-              {option.label}
-              {option.value === selected && <Icon src={Check} size="sm" className="ml-2" />}
-            </span>
+          <Dropdown.Item
+            key={option.value}
+            role="menuitemradio"
+            aria-checked={option.value === selected}
+            className={option.value === selected ? 'active' : undefined}
+            onClick={() => onSelect(option.value)}
+          >
+            {option.label}
           </Dropdown.Item>
         ))}
       </Dropdown.Menu>
@@ -122,55 +139,57 @@ export default function CatalogFilters({ query, onChange, view, onViewChange, pa
 
   return (
     <>
-      <div className="d-flex flex-wrap align-items-center mb-3">
-        <div className="mr-3 mb-2" style={{ flex: '0 1 245px', minWidth: '200px' }}>
-          <SearchField
-            className="w-100"
-            label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
-            placeholder={intl.formatMessage(messages.searchPlaceholder)}
-            value={searchInput}
-            onChange={handleSearchChange}
-            onSubmit={handleSearchSubmit}
-            onClear={handleSearchClear}
+      <div className="d-flex flex-wrap align-items-center mb-3" style={{ gap: '1rem 3rem' }}>
+        <div className="d-flex flex-wrap align-items-center flex-grow-1" style={{ gap: '0.5rem' }}>
+          <div style={{ flex: '0 1 245px', minWidth: '12rem' }}>
+            <SearchField
+              className="w-100"
+              label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
+              placeholder={intl.formatMessage(messages.searchPlaceholder)}
+              value={searchInput}
+              onChange={handleSearchChange}
+              onSubmit={handleSearchSubmit}
+              onClear={handleSearchClear}
+            />
+          </div>
+          <FilterDropdown
+            id="lti-context-filter"
+            label={intl.formatMessage(messages.contextType)}
+            selected={contextValue}
+            options={contextOptions}
+            icon={FilterList}
+            onSelect={value => onChange({ contextType: (value || undefined) as CatalogQuery['contextType'] })}
           />
         </div>
-        <FilterDropdown
-          id="lti-context-filter"
-          label={intl.formatMessage(messages.contextType)}
-          selected={contextValue}
-          options={contextOptions}
-          onSelect={value => onChange({ contextType: (value || undefined) as CatalogQuery['contextType'] })}
-        />
-        {!!page?.count && (
-          <span className="text-muted mr-3 mb-2" role="status">
-            {intl.formatMessage(messages.showingCount, { first, last, count: page.count })}
-          </span>
-        )}
-        <FilterDropdown
-          id="lti-sort-filter"
-          label={intl.formatMessage(messages.ordering)}
-          selected={sortValue}
-          options={sortOptions}
-          onSelect={value => onChange({ ordering: value as CatalogQuery['ordering'] })}
-        />
-        <ButtonGroup className="ml-auto mb-2">
-          <Button
-            variant={view === 'list' ? 'primary' : 'outline-primary'}
-            aria-pressed={view === 'list'}
-            aria-label={intl.formatMessage(messages.list)}
-            onClick={() => onViewChange('list')}
-          >
-            <Icon src={ListView} />
-          </Button>
-          <Button
-            variant={view === 'grid' ? 'primary' : 'outline-primary'}
+        <div className="d-flex flex-wrap align-items-center justify-content-end ml-auto" style={{ gap: '0.5rem' }}>
+          {!!page?.count && (
+            <span className="text-muted small" role="status">
+              {intl.formatMessage(messages.showingCount, { first, last, count: page.count })}
+            </span>
+          )}
+          <FilterDropdown
+            id="lti-sort-filter"
+            label={intl.formatMessage(messages.ordering)}
+            selected={sortValue}
+            options={sortOptions}
+            size="sm"
+            onSelect={value => onChange({ ordering: value as CatalogQuery['ordering'] })}
+          />
+          <IconButton
+            src={GridView}
+            alt={intl.formatMessage(messages.grid)}
             aria-pressed={view === 'grid'}
-            aria-label={intl.formatMessage(messages.grid)}
+            isActive={view === 'grid'}
             onClick={() => onViewChange('grid')}
-          >
-            <Icon src={GridView} />
-          </Button>
-        </ButtonGroup>
+          />
+          <IconButton
+            src={ListView}
+            alt={intl.formatMessage(messages.list)}
+            aria-pressed={view === 'list'}
+            isActive={view === 'list'}
+            onClick={() => onViewChange('list')}
+          />
+        </div>
       </div>
       <Form.Group
         controlId="lti-course-key"

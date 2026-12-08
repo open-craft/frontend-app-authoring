@@ -79,6 +79,7 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(screen.getAllByText('Needs configuration').length).toBeGreaterThan(0);
   expect(axiosMock.history.get).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+  expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /View details for/ })).toHaveLength(20);
   expect(axiosMock.history.get).toHaveLength(1);
@@ -86,13 +87,14 @@ it('serves the default catalog from one request and keeps filters through paging
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
   expect(await screen.findByText('Search only')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Creation context: All contexts/ }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Course' }));
+  expect(screen.getByRole('menuitemradio', { name: 'All contexts' })).toHaveAttribute('aria-checked', 'true');
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Course' }));
   expect(await screen.findByText('Course context only')).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Applicable course key'), 'course-v1:org+course+run');
   await userEvent.tab();
   expect(await screen.findByText('Course key only')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Name A–Z/ }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Recently added' }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Recently added' }));
   expect(await screen.findByText('Recent only')).toBeInTheDocument();
   expect(axiosMock.history.get).toHaveLength(5);
   expect(axiosMock.history.get[4].params).toMatchObject({
@@ -112,7 +114,7 @@ it('serves the default catalog from one request and keeps filters through paging
     page: 2,
   });
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently added/ }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Last updated' }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Last updated' }));
   expect(await screen.findByText('Updated only')).toBeInTheDocument();
   expect(axiosMock.history.get[6].params).toMatchObject({ ordering: '-updated_at', page: 1 });
   expect(axiosMock.history.post).toHaveLength(0);
