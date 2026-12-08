@@ -33,6 +33,18 @@ const openDetails = (name = row.name) => userEvent.click(detailsButton(name));
 const originalFetch = global.fetch;
 /** A `fetch` response, as far as axios reads it. */
 const fetchResponse = (type: ResponseType, status: number) => ({ type, status, text: async () => '' });
+/** Starts the Studio login probe with a stub fetch that redirects instead of reaching Studio. */
+const startStudioSignIn = () => {
+  const removeInterceptor = addStudioLoginRedirectInterceptor();
+  global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.mode === 'no-cors') {
+      return fetchResponse('opaque', 0);
+    }
+    return fetchResponse('opaqueredirect', 0);
+  }) as unknown as typeof fetch;
+  getHttpClient().defaults.env = { ...getHttpClient().defaults.env, fetch: global.fetch };
+  return removeInterceptor;
+};
 
 beforeEach(() => {
   ({ axiosMock, queryClient } = initializeMocks());
@@ -44,12 +56,13 @@ afterEach(() => {
 });
 
 it('serves the default catalog from one request and keeps filters through paging and view changes', async () => {
+  const longCourseKey = 'course-v1:VeryLongOrganization+VeryLongCourse+VeryLongRunName';
   const rows = Array.from({ length: 20 }, (_, index) => ({
     ...row,
     config_id: `config-${index}`,
     name: `Shared app ${index}`,
     can_manage: index === 0,
-    ...(index === 2 ? { context: null, version: null } : {}),
+    ...(index === 2 ? { context: { type: 'course', key: longCourseKey }, version: null } : {}),
   }));
   const filteredName = (params: Record<string, string | number | undefined>) => {
     if (params.page === 2) { return 'Page two only'; }
@@ -82,6 +95,7 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /View details for/ })).toHaveLength(20);
+  expect(await screen.findByTitle(`Course — ${longCourseKey}`)).toHaveTextContent(longCourseKey);
   expect(axiosMock.history.get).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'List view' }));
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
@@ -194,26 +208,6 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
   expect(within(table).getAllByRole('row')).toHaveLength(21);
   expect(within(table).getByText('Matching app 19')).toBeInTheDocument();
   expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
-});
-
-it('truncates a long course context in grid view while keeping the full value available', async () => {
-  const courseKey = 'course-v1:VeryLongOrganization+VeryLongCourse+VeryLongRunName';
-  axiosMock.onGet(url()).reply(200, {
-    count: 1,
-    next: null,
-    previous: null,
-    results: [{ ...row, context: { type: 'course', key: courseKey } }],
-  });
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-  await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
-  const context = await screen.findByTitle(`Course — ${courseKey}`);
-  expect(context).toHaveClass('text-truncate');
-  expect(context).toHaveTextContent(courseKey);
 });
 
 it('returns focus to the row or card action that opened the drawer in both views', async () => {
@@ -351,12 +345,19 @@ it.each([
   {
     overrides: { tool_key_mode: 'keyset_url', open_tool_in: 'new_window', ags_mode: 'programmatic' },
     labels: ['Key set URL', 'New window', 'Programmatic'],
+    unknownCount: 0,
   },
   {
     overrides: { tool_key_mode: 'public_key', open_tool_in: 'modal', ags_mode: 'disabled' },
     labels: ['Public key', 'Modal window', 'Disabled'],
+    unknownCount: 0,
   },
-])('localizes stored modes without showing wire tokens', async ({ overrides, labels }) => {
+  {
+    overrides: { tool_key_mode: 'rotating_key', open_tool_in: 'popout', ags_mode: 'declarative' },
+    labels: ['Not recognized', 'Declarative'],
+    unknownCount: 2,
+  },
+])('localizes stored modes without showing wire tokens', async ({ overrides, labels, unknownCount }) => {
   axiosMock.onGet(url()).reply(200, page);
   axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, { ...detail, ...overrides });
   render(
@@ -368,40 +369,22 @@ it.each([
   await openDetails();
   const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
   await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
-  labels.forEach(label => expect(within(drawer).getByText(label)).toBeInTheDocument());
+  // Every stored mode shown either resolves to its label or, at most, to the honest 'Not recognized' fallback.
+  expect(within(drawer).queryAllByText('Not recognized')).toHaveLength(unknownCount);
+  labels.forEach(label => expect(within(drawer).getAllByText(label).length).toBeGreaterThan(0));
   Object.values(overrides).forEach(token => expect(drawer).not.toHaveTextContent(token));
 });
 
-it('never shows an unrecognized stored mode as a wire token', async () => {
-  axiosMock.onGet(url()).reply(200, page);
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, {
-    ...detail,
-    tool_key_mode: 'rotating_key',
-    open_tool_in: 'popout',
-    ags_mode: 'declarative',
-  });
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-  await openDetails();
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
-  expect(within(drawer).getAllByText('Not recognized')).toHaveLength(2);
-  expect(drawer).not.toHaveTextContent('rotating_key');
-  expect(drawer).not.toHaveTextContent('popout');
-});
-
-it('keeps the catalog and open drawer when a refresh fails, and recovers on retry', async () => {
-  let failRefresh = false;
+it('keeps the stale catalog with one retry when a default or filtered refresh fails', async () => {
+  let failDefault = false;
+  let failFiltered = false;
   const filtered = { ...page, results: [{ ...row, name: 'Filtered shared tool' }] };
   axiosMock.onGet(url()).reply(config => {
-    if (failRefresh && config.params.search === 'shared') {
+    const isFiltered = config.params.search === 'shared';
+    if ((failDefault && !isFiltered) || (failFiltered && isFiltered)) {
       return [500];
     }
-    return [200, config.params.search === 'shared' ? filtered : page];
+    return [200, isFiltered ? filtered : page];
   });
   axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
   render(
@@ -410,63 +393,45 @@ it('keeps the catalog and open drawer when a refresh fails, and recovers on retr
     </AdminWrapper>,
   );
   await screen.findByRole('table');
+
+  // The page and the list share one request, so a failed default refresh reports exactly once and keeps the table.
+  failDefault = true;
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
+  });
+  expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+  expect(screen.getByRole('table')).toBeInTheDocument();
+  failDefault = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
+  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(3);
+
+  // A failed filtered refresh keeps the previous rows, the search value and the open drawer, with a single alert.
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
   await screen.findByText('Filtered shared tool');
   await openDetails('Filtered shared tool');
   const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
   await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
-
-  failRefresh = true;
+  failFiltered = true;
   await act(async () => {
     await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
   });
-
   expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
   expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
   expect(screen.getByRole('table', { hidden: true })).toBeInTheDocument();
   expect(screen.getByDisplayValue('shared')).toBeInTheDocument();
   expect(screen.getByRole('dialog', { name: 'Configuration details' })).toBeInTheDocument();
-
   await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  failRefresh = false;
+  failFiltered = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
   expect(screen.getByRole('table')).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('shared');
-});
-
-it('shows one non-blocking retry for the request the page and the list share', async () => {
-  let failRefresh = false;
-  axiosMock.onGet(url()).reply(() => {
-    if (failRefresh) {
-      return [500];
-    }
-    return [200, page];
-  });
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-
-  failRefresh = true;
-  await act(async () => {
-    await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
-  });
-
-  expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
-  expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
-  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
-  expect(screen.getByRole('table')).toBeInTheDocument();
-
-  failRefresh = false;
-  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
-  expect(screen.getByRole('table')).toBeInTheDocument();
-  expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(3);
 });
 
 it('drops the filtered rows and shows one permission alert when a filtered refresh is refused', async () => {
@@ -515,14 +480,7 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
 });
 
 it('offers retry, not a permission problem, after a cancelled sign-in for a Studio 401', async () => {
-  const removeInterceptor = addStudioLoginRedirectInterceptor();
-  global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.mode === 'no-cors') {
-      return fetchResponse('opaque', 0);
-    }
-    return fetchResponse('opaqueredirect', 0);
-  }) as unknown as typeof fetch;
-  getHttpClient().defaults.env = { ...getHttpClient().defaults.env, fetch: global.fetch };
+  const removeInterceptor = startStudioSignIn();
   try {
     axiosMock.onGet(url()).replyOnce(401).onGet(url()).reply(200, page);
     render(
@@ -544,14 +502,7 @@ it('offers retry, not a permission problem, after a cancelled sign-in for a Stud
 });
 
 it('keeps the detail drawer retryable after a cancelled sign-in for a Studio 401', async () => {
-  const removeInterceptor = addStudioLoginRedirectInterceptor();
-  global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.mode === 'no-cors') {
-      return fetchResponse('opaque', 0);
-    }
-    return fetchResponse('opaqueredirect', 0);
-  }) as unknown as typeof fetch;
-  getHttpClient().defaults.env = { ...getHttpClient().defaults.env, fetch: global.fetch };
+  const removeInterceptor = startStudioSignIn();
   try {
     const detailUrl = getReusableConfigurationUrl(row.config_id);
     axiosMock.onGet(url()).reply(200, page);

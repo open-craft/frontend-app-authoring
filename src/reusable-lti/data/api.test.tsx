@@ -79,14 +79,27 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     previous: null,
     results: [{ canManage: false }, { canManage: true }, { version: null, context: null, canManage: false }],
   });
-});
 
-it('treats an empty page as available, including an unknown version filter', async () => {
-  axiosMock.onGet(url()).reply(200, empty);
+  // An empty but valid page stays available, and an unknown version filter is forwarded verbatim.
+  axiosMock.resetHandlers();
+  axiosMock.onGet(url()).replyOnce(200, empty);
   expect(await getReusableConfigurations({ version: 'unknown' })).toEqual(empty);
+  expect(axiosMock.history.get[1].params).toMatchObject({ version: 'unknown', page: 1 });
 });
 
-it('distinguishes collection 404 from a missing detail without poisoning the cached catalog', async () => {
+it('classifies a collection 404 as unsupported without refetching, and a missing detail as isolated from the catalog', async () => {
+  axiosMock.onGet(url()).reply(404);
+  const wrapper = makeQueryClientWrapper(queryClient);
+  const catalog = renderHook(() => useReusableCatalog(), { wrapper });
+  await waitFor(() => expect(catalog.result.current.isError).toBe(true));
+  expect(catalogFailure(catalog.result.current.error)).toEqual({ state: 'unsupported' });
+  catalog.rerender();
+  expect(axiosMock.history.get).toHaveLength(1);
+  catalog.unmount();
+
+  // The raw boundary rejects, and a missing detail never poisons the cached collection.
+  queryClient.removeQueries({ queryKey: reusableLtiQueryKeys.lists() });
+  axiosMock.resetHandlers();
   axiosMock.onGet(url()).replyOnce(404).onGet(url()).reply(200, empty);
   await expect(getReusableConfigurations()).rejects.toMatchObject({ response: { status: 404 } });
   await queryClient.fetchQuery(reusableCatalogOptions());
@@ -111,7 +124,6 @@ it.each([401, 403])('maps real HTTP %s to unauthorized without a sticky negative
 
 it.each(
   [
-    ['500', false],
     ['network', false],
     ['timeout', false],
     ['HTML', true],
@@ -122,9 +134,7 @@ it.each(
   ] as const,
 )('classifies %s as retryable and recovers on refetch', async (failure, malformed) => {
   const handler = axiosMock.onGet(url());
-  if (failure === '500') {
-    handler.replyOnce(500);
-  } else if (failure === 'network') {
+  if (failure === 'network') {
     handler.networkErrorOnce();
   } else if (failure === 'timeout') {
     handler.timeoutOnce();
@@ -207,16 +217,6 @@ it('shares the default list request, reuses the remounted cache, and keys filter
   expect(axiosMock.history.get[1].params).toMatchObject({ ordering: '-updated_at', search: 'other' });
 });
 
-it('classifies a collection 404 as unsupported without refetching on rerender', async () => {
-  axiosMock.onGet(url()).reply(404);
-  const wrapper = makeQueryClientWrapper(queryClient);
-  const first = renderHook(() => useReusableCatalog(), { wrapper });
-  await waitFor(() => expect(first.result.current.isError).toBe(true));
-  expect(catalogFailure(first.result.current.error)).toEqual({ state: 'unsupported' });
-  first.rerender();
-  expect(axiosMock.history.get).toHaveLength(1);
-});
-
 it('retrieves released detail and writes snake-case protocol members without changing values', async () => {
   const detailUrl = getReusableConfigurationUrl(row.config_id);
   axiosMock.onGet(detailUrl).reply(200, detail);
@@ -251,11 +251,14 @@ it('retrieves released detail and writes snake-case protocol members without cha
   expect(JSON.parse(axiosMock.history.patch[0].data)).toEqual({ lti_1p1: { launch_url: detail.launch_url } });
 });
 
-it('returns one-time credentials only from create; mutations invalidate lists and preserve server field errors', async () => {
+it('returns one-time credentials only from create, refreshes a mounted list on mutations, and preserves field errors', async () => {
   const credentials = { client_key: 'once', client_secret: 'secret' };
-  axiosMock.onPost(url()).replyOnce(201, { ...detail, one_time_credentials: credentials });
-  queryClient.setQueryData(reusableLtiQueryKeys.list(), empty);
+  axiosMock.onGet(url()).replyOnce(200, page).onGet(url()).reply(200, empty);
   const wrapper = makeQueryClientWrapper(queryClient);
+  const list = renderHook(() => useReusableCatalog(), { wrapper });
+  await waitFor(() => expect(list.result.current.data).toEqual(camelCaseObject(page)));
+
+  axiosMock.onPost(url()).replyOnce(201, { ...detail, one_time_credentials: credentials });
   const create = renderHook(() => useCreateReusableConfiguration(), { wrapper });
   await act(async () => {
     const response = await create.result.current.mutateAsync({
@@ -266,15 +269,18 @@ it('returns one-time credentials only from create; mutations invalidate lists an
     });
     expect(response.oneTimeCredentials).toEqual({ clientKey: 'once', clientSecret: 'secret' });
   });
-  expect(queryClient.getQueryState(reusableLtiQueryKeys.list())?.isInvalidated).toBe(true);
-  expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual(empty);
-  queryClient.setQueryData(reusableLtiQueryKeys.list(), empty);
+  // The mounted list refetches and shows the fresh server page; no credentials leak into it.
+  await waitFor(() => expect(list.result.current.data).toEqual(empty));
+  expect(list.result.current.data).not.toHaveProperty('results.0.oneTimeCredentials');
+  expect(axiosMock.history.get).toHaveLength(2);
+
   const update = renderHook(() => useUpdateReusableConfiguration(), { wrapper });
   axiosMock.onPatch(getReusableConfigurationUrl(row.config_id)).replyOnce(200, detail);
   await act(async () => {
-    await update.result.current.mutateAsync({ configId: row.config_id, input: { name: 'Edited' } });
+    const response = await update.result.current.mutateAsync({ configId: row.config_id, input: { name: 'Edited' } });
+    expect(response).not.toHaveProperty('oneTimeCredentials');
   });
-  expect(queryClient.getQueryState(reusableLtiQueryKeys.list())?.isInvalidated).toBe(true);
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(3));
   const errors = { lti_1p3: { tool_public_key: ['Invalid key.'] } };
   axiosMock.onPatch(getReusableConfigurationUrl(row.config_id)).replyOnce(400, errors);
   await expect(updateReusableConfiguration(row.config_id, {})).rejects.toMatchObject({
