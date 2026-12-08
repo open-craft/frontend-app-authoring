@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { isStudioSessionError, isStudioUnauthorizedError } from '@src/generic/studio-login-redirect';
+import { isConfirmedStudioSessionError, isStudioUnauthorizedError } from '@src/generic/studio-login-redirect';
 import {
   catalogParameters,
   createReusableConfiguration,
@@ -18,16 +18,21 @@ export const reusableLtiQueryKeys = {
 };
 
 /** Small domain mapping from a failed query to the catalog states the UI renders. */
-export function catalogFailure(error: unknown): CatalogFailure {
+export function catalogFailure(error: unknown, query: CatalogQuery = {}): CatalogFailure {
+  // The interceptor only marks an error once it has confirmed the missing Studio session, so that a
+  // cancelled sign-in stays retryable. A bare Studio 401 is the permission answer, not a lost session.
+  if (isConfirmedStudioSessionError(error)) {
+    return { state: 'unavailable' };
+  }
   if (isStudioUnauthorizedError(error) || (isAxiosError(error) && error.response?.status === 403)) {
     return { state: 'unauthorized' };
   }
-  if (isStudioSessionError(error)) {
-    return { state: 'unavailable' };
-  }
   if (isAxiosError(error)) {
     if (error.response?.status === 404) {
-      return { state: 'unsupported' };
+      // DRF answers a page past the last result with 404 and a translated `Invalid page.` detail, which
+      // cannot be matched safely. Page one keeps the site-availability meaning; a later page offers its
+      // own way back, and the first page then answers for the collection.
+      return { state: (query.page ?? 1) > 1 ? 'invalidPage' : 'unsupported' };
     }
     if (error.response?.status === 400) {
       const fieldError = error.response.data?.course_key;
@@ -35,7 +40,7 @@ export function catalogFailure(error: unknown): CatalogFailure {
         ? fieldError.filter((item): item is string => typeof item === 'string').join(' ')
         : fieldError;
       if (typeof text === 'string') {
-        return { state: 'unavailable', courseKeyError: text };
+        return { state: 'validation', courseKeyError: text };
       }
     }
   }

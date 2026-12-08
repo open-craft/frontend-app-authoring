@@ -1,6 +1,56 @@
 import { defineMessages } from '@edx/frontend-platform/i18n';
 
 export default defineMessages({
+  invalidPage: {
+    id: 'reusable-lti.invalidPage',
+    defaultMessage: 'This page is no longer available. Return to the first page to see matching apps.',
+    description: 'Catalog pagination is past the last result.',
+  },
+  firstPage: {
+    id: 'reusable-lti.firstPage',
+    defaultMessage: 'Go to first page',
+    description: 'Recover from an invalid page without clearing filters.',
+  },
+  public_key: {
+    id: 'reusable-lti.public_key',
+    defaultMessage: 'Public key',
+    description: 'Tool key supplied as a public key.',
+  },
+  keyset_url: {
+    id: 'reusable-lti.keyset_url',
+    defaultMessage: 'Key set URL',
+    description: 'Tool keys supplied by a key set URL.',
+  },
+  iframe: {
+    id: 'reusable-lti.iframe',
+    defaultMessage: 'Inline frame',
+    description: 'Tool opens embedded in the course.',
+  },
+  modal: {
+    id: 'reusable-lti.modal',
+    defaultMessage: 'Modal window',
+    description: 'Tool opens in a modal window.',
+  },
+  new_window: {
+    id: 'reusable-lti.new_window',
+    defaultMessage: 'New window',
+    description: 'Tool opens in a new browser window.',
+  },
+  disabled: {
+    id: 'reusable-lti.disabled',
+    defaultMessage: 'Disabled',
+    description: 'Assignment and Grade Services disabled.',
+  },
+  declarative: {
+    id: 'reusable-lti.declarative',
+    defaultMessage: 'Declarative',
+    description: 'Declarative Assignment and Grade Services mode.',
+  },
+  programmatic: {
+    id: 'reusable-lti.programmatic',
+    defaultMessage: 'Programmatic',
+    description: 'Programmatic Assignment and Grade Services mode.',
+  },
   title: {
     id: 'reusable-lti.title',
     defaultMessage: 'LTI Apps',
@@ -255,6 +305,11 @@ export default defineMessages({
     id: 'reusable-lti.notProvided',
     defaultMessage: 'Not provided',
     description: 'A missing, blank or empty API value; never invent a default.',
+  },
+  unknownValue: {
+    id: 'reusable-lti.unknownValue',
+    defaultMessage: 'Not recognized',
+    description: 'A stored setting value this release does not know; the raw protocol token is never shown.',
   },
   yes: {
     id: 'reusable-lti.yes',

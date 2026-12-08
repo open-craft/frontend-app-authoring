@@ -1,4 +1,5 @@
 import {
+  act,
   initializeMocks,
   render,
   screen,
@@ -6,6 +7,11 @@ import {
   waitFor,
   within,
 } from '@src/testUtils';
+import { getHttpClient } from '@edx/frontend-platform/auth';
+import {
+  addStudioLoginRedirectInterceptor, cancelSignIn, getSignInPromptStatus, resetStudioLoginRedirect,
+} from '@src/generic/studio-login-redirect';
+import { reusableLtiQueryKeys } from './data/apiHooks';
 import { AdminWrapper, CatalogPage } from '.';
 import { getReusableConfigurationUrl, getReusableConfigurationsUrl } from './data/api';
 import { detail, empty, page, row } from './data/api.mocks';
@@ -14,14 +20,23 @@ jest.mock('@src/header', () => ({ __esModule: true, default: () => <header /> })
 jest.mock('@edx/frontend-component-footer', () => ({ StudioFooterSlot: () => <footer /> }));
 
 let axiosMock: ReturnType<typeof initializeMocks>['axiosMock'];
+let queryClient: ReturnType<typeof initializeMocks>['queryClient'];
 const url = () => getReusableConfigurationsUrl();
 const openDetails = () =>
   userEvent.click(screen.getByRole('button', {
     name: `View details for ${row.name} (${row.config_id})`,
   }));
+const originalFetch = global.fetch;
+/** A `fetch` response, as far as axios reads it. */
+const fetchResponse = (type: ResponseType, status: number) => ({ type, status, text: async () => '' });
 
 beforeEach(() => {
-  ({ axiosMock } = initializeMocks());
+  ({ axiosMock, queryClient } = initializeMocks());
+  resetStudioLoginRedirect();
+});
+
+afterEach(() => {
+  global.fetch = originalFetch;
 });
 
 it('shares the initial gate/list request and preserves filters across server pagination and view changes', async () => {
@@ -107,6 +122,8 @@ it('shows empty states, addresses a server-rejected course key, and clears filte
   await userEvent.tab();
   expect(await screen.findByText('Enter a valid course key.')).toBeInTheDocument();
   expect(screen.getByLabelText('Applicable course key')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument();
   await userEvent.clear(screen.getByLabelText('Applicable course key'));
   await userEvent.type(screen.getByLabelText('Applicable course key'), 'course-v1:other+course+run');
   await userEvent.tab();
@@ -121,7 +138,7 @@ it('shows empty states, addresses a server-rejected course key, and clears filte
 it('offers a way out of an out-of-range page instead of claiming an empty catalog', async () => {
   axiosMock.onGet(url()).reply(config =>
     config.params.page === 2
-      ? [200, { count: 21, next: null, previous: 'previous', results: [] }]
+      ? [404, { detail: 'Invalid page.' }]
       : [200, { count: 21, next: 'next', previous: null, results: Array.from({ length: 20 }, () => row) }]
   );
   render(
@@ -130,10 +147,15 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
     </AdminWrapper>,
   );
   await screen.findByRole('table');
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(2));
   await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
-  expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
+  expect(await screen.findByText(/This page is no longer available/)).toBeInTheDocument();
+  expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.queryByText('No LTI apps yet.')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Go to first page' }));
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('shared');
   const table = await screen.findByRole('table');
   expect(within(table).getAllByRole('row')).toHaveLength(21);
   expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
@@ -184,6 +206,12 @@ it('shows allowlisted detail, copies only the configuration UUID, and handles cl
   expect(drawer).not.toHaveTextContent('platform.invalid');
   expect(drawer).not.toHaveTextContent('Inactive');
   expect(drawer).not.toHaveTextContent('registration_urls');
+  expect(within(drawer).getByText('Inline frame')).toBeInTheDocument();
+  expect(within(drawer).getByText('Declarative')).toBeInTheDocument();
+  expect(drawer).not.toHaveTextContent('iframe');
+  expect(drawer).not.toHaveTextContent('declarative');
+  expect(drawer.closest('[role="alert"], [aria-atomic="true"]')).toBeNull();
+  await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Close details' })).toHaveFocus());
   expect(within(drawer).queryByRole('button', { name: /Edit|Archive|Deactivate/ })).not.toBeInTheDocument();
   await userEvent.click(within(drawer).getByRole('button', { name: 'Copy configuration ID' }));
   expect(writeText).toHaveBeenCalledWith(row.config_id);
@@ -191,8 +219,9 @@ it('shows allowlisted detail, copies only the configuration UUID, and handles cl
   writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
   await userEvent.click(within(drawer).getByRole('button', { name: 'Copy configuration ID' }));
   expect(await within(drawer).findByText(/Could not copy the configuration ID/)).toBeInTheDocument();
-  await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
+  await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('button', { name: /View details for/ })).toHaveFocus());
   expect(axiosMock.history.get).toHaveLength(2);
 });
 
@@ -225,7 +254,7 @@ it('shows unassigned rows as needing configuration without inferring identity or
   expect(within(drawer).queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
 });
 
-it.each([404, 403, 500, 'HTML'] as const)(
+it.each([404, 401, 403, 500, 'HTML'] as const)(
   'keeps detail %s isolated from site availability and allows retry',
   async failure => {
     axiosMock.onGet(url()).reply(200, page);
@@ -243,7 +272,7 @@ it.each([404, 403, 500, 'HTML'] as const)(
     const drawer = await screen.findByRole('dialog');
     const copy = failure === 404
       ? /no longer available to you/
-      : failure === 403
+      : failure === 401 || failure === 403
       ? /do not have access/
       : /details could not be loaded/;
     expect(await within(drawer).findByText(copy)).toBeInTheDocument();
@@ -255,3 +284,189 @@ it.each([404, 403, 500, 'HTML'] as const)(
     expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(1);
   },
 );
+
+it.each([
+  {
+    overrides: { tool_key_mode: 'keyset_url', open_tool_in: 'new_window', ags_mode: 'programmatic' },
+    labels: ['Key set URL', 'New window', 'Programmatic'],
+  },
+  {
+    overrides: { tool_key_mode: 'public_key', open_tool_in: 'modal', ags_mode: 'disabled' },
+    labels: ['Public key', 'Modal window', 'Disabled'],
+  },
+])('localizes stored modes without showing wire tokens', async ({ overrides, labels }) => {
+  axiosMock.onGet(url()).reply(200, page);
+  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, { ...detail, ...overrides });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  await openDetails();
+  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
+  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
+  labels.forEach(label => expect(within(drawer).getByText(label)).toBeInTheDocument());
+  Object.values(overrides).forEach(token => expect(drawer).not.toHaveTextContent(token));
+});
+
+it('never shows an unrecognized stored mode as a wire token', async () => {
+  axiosMock.onGet(url()).reply(200, page);
+  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, {
+    ...detail,
+    tool_key_mode: 'rotating_key',
+    open_tool_in: 'popout',
+    ags_mode: 'declarative',
+  });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  await openDetails();
+  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
+  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
+  expect(within(drawer).getAllByText('Not recognized')).toHaveLength(2);
+  expect(drawer).not.toHaveTextContent('rotating_key');
+  expect(drawer).not.toHaveTextContent('popout');
+});
+
+it('keeps the catalog and open drawer when a refresh fails, and recovers on retry', async () => {
+  let failRefresh = false;
+  axiosMock.onGet(url()).reply(config => {
+    if (failRefresh && config.params.search === 'shared') {
+      return [500];
+    }
+    return [200, page];
+  });
+  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
+  await waitFor(() => expect(axiosMock.history.get).toHaveLength(2));
+  await openDetails();
+  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
+  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
+
+  failRefresh = true;
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
+  });
+
+  // The rows, the filters and the drawer the user is reading survive a failed refresh. The page behind the
+  // open dialog is hidden from assistive technology, hence the `hidden` queries.
+  expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
+  expect(screen.getByRole('table', { hidden: true })).toBeInTheDocument();
+  expect(screen.getByDisplayValue('shared')).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Configuration details' })).toBeInTheDocument();
+
+  await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  failRefresh = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
+  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('shared');
+});
+
+it('shows one non-blocking retry when the gate and the list share one request', async () => {
+  let failRefresh = false;
+  axiosMock.onGet(url()).reply(() => {
+    if (failRefresh) {
+      return [500];
+    }
+    return [200, page];
+  });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+
+  failRefresh = true;
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
+  });
+
+  expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+  expect(screen.getByRole('table')).toBeInTheDocument();
+
+  failRefresh = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
+  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(3);
+});
+
+it('offers retry, not a permission problem, after a cancelled sign-in for a Studio 401', async () => {
+  const removeInterceptor = addStudioLoginRedirectInterceptor();
+  global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+    // The silent sign-in finds no session either, so the dialog asks the user to sign in.
+    if (init?.mode === 'no-cors') {
+      return fetchResponse('opaque', 0);
+    }
+    return fetchResponse('opaqueredirect', 0);
+  }) as unknown as typeof fetch;
+  getHttpClient().defaults.env = { ...getHttpClient().defaults.env, fetch: global.fetch };
+  try {
+    axiosMock.onGet(url()).replyOnce(401).onGet(url()).reply(200, page);
+    render(
+      <AdminWrapper>
+        <CatalogPage />
+      </AdminWrapper>,
+    );
+    await waitFor(() => expect(getSignInPromptStatus()).toEqual('signedOut'));
+    act(() => cancelSignIn());
+    expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
+    expect(screen.queryByText(/do not have access/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(2);
+  } finally {
+    removeInterceptor();
+    resetStudioLoginRedirect();
+  }
+});
+
+it('keeps the detail drawer retryable after a cancelled sign-in for a Studio 401', async () => {
+  const removeInterceptor = addStudioLoginRedirectInterceptor();
+  global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+    // The silent sign-in finds no session either, so the dialog asks the user to sign in.
+    if (init?.mode === 'no-cors') {
+      return fetchResponse('opaque', 0);
+    }
+    return fetchResponse('opaqueredirect', 0);
+  }) as unknown as typeof fetch;
+  getHttpClient().defaults.env = { ...getHttpClient().defaults.env, fetch: global.fetch };
+  try {
+    const detailUrl = getReusableConfigurationUrl(row.config_id);
+    axiosMock.onGet(url()).reply(200, page);
+    axiosMock.onGet(detailUrl).replyOnce(401).onGet(detailUrl).reply(200, detail);
+    render(
+      <AdminWrapper>
+        <CatalogPage />
+      </AdminWrapper>,
+    );
+    await screen.findByRole('table');
+    await openDetails();
+    await waitFor(() => expect(getSignInPromptStatus()).toEqual('signedOut'));
+    act(() => cancelSignIn());
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText(/details could not be loaded/)).toBeInTheDocument();
+    expect(within(drawer).queryByText(/do not have access/)).not.toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Retry' }));
+    expect(await within(drawer).findByText('Saved · Not yet available for launches')).toBeInTheDocument();
+  } finally {
+    removeInterceptor();
+    resetStudioLoginRedirect();
+  }
+});

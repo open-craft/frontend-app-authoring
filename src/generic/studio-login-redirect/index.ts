@@ -102,9 +102,12 @@ export const isStudioUnauthorizedError = (error: any): boolean => {
   return isStudioUrl(config?.url, config?.baseURL);
 };
 
+/** Whether the interceptor confirmed a missing Studio session (not merely a bare HTTP 401). */
+export const isConfirmedStudioSessionError = (error: any): boolean => error?.[STUDIO_SESSION_ERROR] === true;
+
 /** Whether the request failed because there is no Studio session, either as a 401 or as found below. */
 export const isStudioSessionError = (error: any): boolean => (
-  isStudioUnauthorizedError(error) || error?.[STUDIO_SESSION_ERROR] === true
+  isStudioUnauthorizedError(error) || isConfirmedStudioSessionError(error)
 );
 
 /** The request got no response at all. Cancelled and timed out requests do not count. */

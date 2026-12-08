@@ -1,14 +1,18 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
+import { hashKey } from '@tanstack/react-query';
 import { Button, Pagination } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CATALOG_PAGE_SIZE } from './data/api';
-import { catalogFailure, useReusableCatalog } from './data/apiHooks';
+import { catalogFailure, reusableLtiQueryKeys, useReusableCatalog } from './data/apiHooks';
 import { CatalogQuery, CatalogView } from './data/types';
 import CatalogFilters from './CatalogFilters';
 import CatalogTable from './CatalogTable';
 import CatalogDetailDrawer from './CatalogDetailDrawer';
+import CatalogGateContext from './CatalogGateContext';
 import CatalogStatus from './CatalogStatus';
 import messages from './messages';
+
+const gateQuery = hashKey(reusableLtiQueryKeys.list());
 
 export default function CatalogPage() {
   const intl = useIntl();
@@ -17,8 +21,12 @@ export default function CatalogPage() {
   const [filtersKey, setFiltersKey] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
   const catalog = useReusableCatalog(query);
-  const failure = catalog.isError ? catalogFailure(catalog.error) : undefined;
-  const page = catalog.isError ? undefined : catalog.data;
+  const failure = catalog.isError ? catalogFailure(catalog.error, query) : undefined;
+  const page = !failure || failure.state === 'unavailable' ? catalog.data : undefined;
+  // The gate above renders the status of the default query; repeating it here would show two alerts,
+  // each with its own Retry, for one failed request.
+  const sharesGateQuery = hashKey(reusableLtiQueryKeys.list(query)) === gateQuery;
+  const gateRendersStatus = useContext(CatalogGateContext) && sharesGateQuery;
   const hasActiveFilters = Boolean(query.search || query.contextType || query.courseKey);
   // A page past the end is an empty result the user must navigate out of, not an empty catalog.
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
@@ -41,8 +49,20 @@ export default function CatalogPage() {
         view={view}
         onViewChange={setView}
         page={page}
-        courseKeyError={failure?.state === 'unavailable' ? failure.courseKeyError : undefined}
+        courseKeyError={failure?.state === 'validation' ? failure.courseKeyError : undefined}
       />
+      {failure?.state === 'invalidPage' && (
+        <div role="status" className="my-4">
+          <p>{intl.formatMessage(messages.invalidPage)}</p>
+          <Button onClick={() => setQuery(previous => ({ ...previous, page: 1 }))}>
+            {intl.formatMessage(messages.firstPage)}
+          </Button>
+        </div>
+      )}
+      {page && catalog.isError && !gateRendersStatus && (
+        <CatalogStatus error={catalog.error} isPending={false} isFetching={catalog.isFetching}
+          retry={() => { void catalog.refetch(); }} />
+      )}
       {page ?
         (
           page.results.length ?
@@ -70,7 +90,7 @@ export default function CatalogPage() {
               </div>
             )
         ) :
-        (
+        (failure?.state !== 'validation' && failure?.state !== 'invalidPage' && (
           <CatalogStatus
             error={catalog.error}
             isPending={catalog.isPending}
@@ -79,7 +99,7 @@ export default function CatalogPage() {
               void catalog.refetch();
             }}
           />
-        )}
+        ))}
       {selectedId && <CatalogDetailDrawer configId={selectedId} onClose={() => setSelectedId(undefined)} />}
     </>
   );

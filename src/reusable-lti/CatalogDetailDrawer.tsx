@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { Alert, Button, Icon, IconButton, Sheet, Spinner } from '@openedx/paragon';
-import { Close } from '@openedx/paragon/icons';
+import { Alert, Button, ModalDialog, Spinner } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
-import { isAxiosError } from 'axios';
-import { useReusableConfiguration } from './data/apiHooks';
+import { catalogFailure, useReusableConfiguration } from './data/apiHooks';
 import { ConfigurationDetail, Privacy } from './data/types';
 import { accessLabel, contextLabel, versionLabel } from './ConfigurationMetadata';
 import messages from './messages';
@@ -43,6 +41,29 @@ const privacyFields = [
   'requireUserConfirmation',
 ] as const satisfies readonly (keyof Privacy)[];
 
+const storedValueFields = ['toolKeyMode', 'openToolIn', 'agsMode'] as const;
+type StoredValueField = typeof storedValueFields[number];
+
+const isStoredValueField = (field: string): field is StoredValueField =>
+  (storedValueFields as readonly string[]).includes(field);
+
+type StoredValueMessage = { id: string; defaultMessage: string; description?: string; };
+
+/**
+ * The stored modes this release knows, keyed by value. A Map keeps inherited names such as `constructor`
+ * or `toString` out of the lookup, so every unknown value really falls back to the localized label.
+ */
+const storedValueMessages = new Map<string, StoredValueMessage>([
+  ['public_key', messages.public_key],
+  ['keyset_url', messages.keyset_url],
+  ['iframe', messages.iframe],
+  ['modal', messages.modal],
+  ['new_window', messages.new_window],
+  ['disabled', messages.disabled],
+  ['declarative', messages.declarative],
+  ['programmatic', messages.programmatic],
+]);
+
 function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
   const intl = useIntl();
   const [copyStatus, setCopyStatus] = useState<'copied' | 'copyFailed'>();
@@ -60,6 +81,13 @@ function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
       return intl.formatMessage(messages.notProvided);
     }
     return Array.isArray(value) ? value.join('\n') : String(value);
+  };
+  /** A stored mode renders through its message; an unrecognized one never shows its wire token. */
+  const storedValue = (value: string | null) => {
+    if (!value) {
+      return display(value);
+    }
+    return intl.formatMessage(storedValueMessages.get(value) ?? messages.unknownValue);
   };
   return (
     <>
@@ -91,7 +119,9 @@ function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
         {detailFields.map(field => (
           <div key={field}>
             <dt>{intl.formatMessage(messages[field])}</dt>
-            <dd className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{display(detail[field])}</dd>
+            <dd className="text-break" style={{ whiteSpace: 'pre-wrap' }}>
+              {isStoredValueField(field) ? storedValue(detail[field]) : display(detail[field])}
+            </dd>
           </div>
         ))}
         {privacyFields.map(field => (
@@ -108,25 +138,23 @@ function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
 export default function CatalogDetailDrawer({ configId, onClose }: { configId: string; onClose: () => void; }) {
   const intl = useIntl();
   const detail = useReusableConfiguration(configId);
-  const status = isAxiosError(detail.error) ? detail.error.response?.status : undefined;
-  const errorMessage = status === 404 ?
-    messages.detailMissing
-    : status === 401 || status === 403
-    ? messages.unauthorized
-    : messages.detailFailed;
+  const failure = catalogFailure(detail.error);
+  const errorMessage = failure.state === 'unsupported' ? messages.detailMissing
+    : failure.state === 'unauthorized' ? messages.unauthorized : messages.detailFailed;
   return (
-    <Sheet show position="right" onClose={onClose}>
-      <section role="dialog" aria-modal="true" aria-labelledby="lti-detail-heading" className="p-4">
-        <div className="d-flex justify-content-between align-items-start">
-          <h2 id="lti-detail-heading" className="mr-3 mb-0 h3 text-nowrap">{intl.formatMessage(messages.details)}</h2>
-          <IconButton
-            src={Close}
-            iconAs={Icon}
-            size="inline"
-            alt={intl.formatMessage(messages.close)}
-            onClick={onClose}
-          />
-        </div>
+    <ModalDialog
+      isOpen
+      size="lg"
+      title={intl.formatMessage(messages.details)}
+      closeLabel={intl.formatMessage(messages.close)}
+      onClose={onClose}
+      className="position-fixed right-0 h-100 mh-100 m-0 rounded-0"
+      isOverflowVisible={false}
+    >
+      <ModalDialog.Header>
+        <ModalDialog.Title>{intl.formatMessage(messages.details)}</ModalDialog.Title>
+      </ModalDialog.Header>
+      <ModalDialog.Body>
         {detail.isPending ?
           <Spinner animation="border" screenReaderText={intl.formatMessage(messages.loading)} />
           : detail.isError ?
@@ -144,7 +172,7 @@ export default function CatalogDetailDrawer({ configId, onClose }: { configId: s
             </Alert>
           ) :
           <DetailContent key={configId} detail={detail.data} />}
-      </section>
-    </Sheet>
+      </ModalDialog.Body>
+    </ModalDialog>
   );
 }

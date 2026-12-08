@@ -124,4 +124,6 @@ export type CatalogView = 'list' | 'grid';
 export type CatalogFailure =
   | { state: 'unsupported'; }
   | { state: 'unauthorized'; }
-  | { state: 'unavailable'; courseKeyError?: string; };
+  | { state: 'invalidPage'; }
+  | { state: 'validation'; courseKeyError: string; }
+  | { state: 'unavailable'; };
