@@ -1,4 +1,3 @@
-// CMS reusable serializers at 81765a6; converted rows may have no version or context.
 export type LtiVersion = 'lti_1p1' | 'lti_1p3';
 
 export type ConfigurationContext = { type: 'course' | 'organization' | 'site'; key?: string; };
@@ -54,7 +53,7 @@ export interface ConfigurationDetail extends CatalogRow, PlacementDefaults {
   deploymentId: string | null;
   deepLinkingLaunchUrl: string;
   privacy: Privacy;
-  // Absent on released CMS; not consumed by the authoring-only surface.
+  // Absent on released CMS.
   registrationUrls?: { loginUrl?: string; jwksUrl?: string; accessTokenUrl?: string; };
 }
 
@@ -97,7 +96,6 @@ export type CreateConfigurationInput =
     | { version: 'lti_1p3'; lti1p3: Lti13Settings & { clientId?: string; deploymentId?: string; }; lti1p1?: never; }
   );
 
-// Ordinary edits deliberately exclude identity and converted-row repair.
 export interface UpdateConfigurationInput extends EditableConfiguration {
   lti1p1?: { launchUrl?: string; };
   lti1p3?: Partial<Lti13Settings>;

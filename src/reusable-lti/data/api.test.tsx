@@ -27,7 +27,6 @@ import {
   reusableLtiQueryKeys,
   useCreateReusableConfiguration,
   useReusableCatalog,
-  useReusableCatalogAvailability,
   useUpdateReusableConfiguration,
 } from './apiHooks';
 import { CatalogQuery, CreateConfigurationInput } from './types';
@@ -40,7 +39,6 @@ const url = () => getReusableConfigurationsUrl();
 
 beforeEach(() => {
   ({ axiosMock, queryClient } = initializeMocks());
-  // Prove that this query overrides the application's hour-long freshness default.
   queryClient.setDefaultOptions({ queries: { staleTime: 60 * 60_000, retry: false } });
 });
 afterEach(() => {
@@ -100,13 +98,13 @@ it('distinguishes collection 404 from a missing detail without poisoning the cac
 it.each([401, 403])('maps real HTTP %s to unauthorized without a sticky negative result', async status => {
   axiosMock.onGet(url()).replyOnce(status).onGet(url()).reply(200, empty);
   const wrapper = makeQueryClientWrapper(queryClient);
-  const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+  const first = renderHook(() => useReusableCatalog(), { wrapper });
   await waitFor(() => expect(first.result.current.isError).toBe(true));
   expect(catalogFailure(first.result.current.error)).toEqual({ state: 'unauthorized' });
   first.rerender();
   expect(axiosMock.history.get).toHaveLength(1);
   first.unmount();
-  const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+  const second = renderHook(() => useReusableCatalog(), { wrapper });
   await waitFor(() => expect(second.result.current.data).toEqual(empty));
   expect(axiosMock.history.get).toHaveLength(2);
 });
@@ -141,7 +139,7 @@ it.each(
     handler.replyOnce(200, bodies[failure]);
   }
   axiosMock.onGet(url()).reply(200, empty);
-  const { result } = renderHook(() => useReusableCatalogAvailability(), {
+  const { result } = renderHook(() => useReusableCatalog(), {
     wrapper: makeQueryClientWrapper(queryClient),
   });
   await waitFor(() => expect(result.current.isError).toBe(true));
@@ -164,8 +162,7 @@ it.each(['retry', 'remount'])(
       startSignIn();
       axiosMock.onGet(url()).reply(200, empty);
       const wrapper = makeQueryClientWrapper(queryClient);
-      const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
-      // Let the interceptor hold the request, then simulate dismissing the sign-in dialog.
+      const first = renderHook(() => useReusableCatalog(), { wrapper });
       await act(async () => {
         await Promise.resolve();
       });
@@ -180,7 +177,7 @@ it.each(['retry', 'remount'])(
         await waitFor(() => expect(first.result.current.data).toEqual(empty));
       } else {
         first.unmount();
-        const second = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+        const second = renderHook(() => useReusableCatalog(), { wrapper });
         await waitFor(() => expect(second.result.current.data).toEqual(empty));
       }
       expect(axiosMock.history.get).toHaveLength(1);
@@ -191,14 +188,14 @@ it.each(['retry', 'remount'])(
   },
 );
 
-it('shares availability and default list requests, reuses remounted cache, and keys filter changes', async () => {
+it('shares the default list request, reuses the remounted cache, and keys filter changes', async () => {
   axiosMock.onGet(url()).reply(200, page);
   const expected = camelCaseObject(page);
   const wrapper = makeQueryClientWrapper(queryClient);
-  const gate = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+  const shared = renderHook(() => useReusableCatalog(), { wrapper });
   const list = renderHook(() => useReusableCatalog({ page: 1, ordering: 'name' }), { wrapper });
   await waitFor(() => expect(list.result.current.data).toEqual(expected));
-  expect(gate.result.current.data).toEqual(list.result.current.data);
+  expect(shared.result.current.data).toEqual(list.result.current.data);
   list.rerender();
   list.unmount();
   const remount = renderHook(() => useReusableCatalog(), { wrapper });
@@ -213,7 +210,7 @@ it('shares availability and default list requests, reuses remounted cache, and k
 it('classifies a collection 404 as unsupported without refetching on rerender', async () => {
   axiosMock.onGet(url()).reply(404);
   const wrapper = makeQueryClientWrapper(queryClient);
-  const first = renderHook(() => useReusableCatalogAvailability(), { wrapper });
+  const first = renderHook(() => useReusableCatalog(), { wrapper });
   await waitFor(() => expect(first.result.current.isError).toBe(true));
   expect(catalogFailure(first.result.current.error)).toEqual({ state: 'unsupported' });
   first.rerender();

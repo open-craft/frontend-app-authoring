@@ -17,10 +17,7 @@ export const reusableLtiQueryKeys = {
   detail: (configId: string) => [...reusableLtiQueryKeys.all, 'detail', configId] as const,
 };
 
-/** Small domain mapping from a failed query to the catalog states the UI renders. */
 export function catalogFailure(error: unknown, query: CatalogQuery = {}): CatalogFailure {
-  // The interceptor only marks an error once it has confirmed the missing Studio session, so that a
-  // cancelled sign-in stays retryable. A bare Studio 401 is the permission answer, not a lost session.
   if (isConfirmedStudioSessionError(error)) {
     return { state: 'unavailable' };
   }
@@ -29,9 +26,6 @@ export function catalogFailure(error: unknown, query: CatalogQuery = {}): Catalo
   }
   if (isAxiosError(error)) {
     if (error.response?.status === 404) {
-      // DRF answers a page past the last result with 404 and a translated `Invalid page.` detail, which
-      // cannot be matched safely. Page one keeps the site-availability meaning; a later page offers its
-      // own way back, and the first page then answers for the collection.
       return { state: (query.page ?? 1) > 1 ? 'invalidPage' : 'unsupported' };
     }
     if (error.response?.status === 400) {
@@ -51,14 +45,12 @@ export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
   queryOptions({
     queryKey: reusableLtiQueryKeys.list(query),
     queryFn: () => getReusableConfigurations(query),
-    // Successful pages are shared across mounts; failed requests are retried on remount, never cached as results.
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: false,
   });
 
 export const useReusableCatalog = (query: CatalogQuery = {}) => useQuery(reusableCatalogOptions(query));
-export const useReusableCatalogAvailability = useReusableCatalog;
 
 export const useReusableConfiguration = (configId: string) =>
   useQuery({
@@ -68,7 +60,7 @@ export const useReusableConfiguration = (configId: string) =>
     retry: false,
   });
 
-/** Return detail (including one-time credentials) to the caller; invalidate, never insert it into list caches. */
+/** Returns detail with its one-time credentials; invalidates lists instead of inserting detail into them. */
 export const useCreateReusableConfiguration = () => {
   const client = useQueryClient();
   return useMutation({

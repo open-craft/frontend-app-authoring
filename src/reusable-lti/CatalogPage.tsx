@@ -1,20 +1,36 @@
-import { useCallback, useContext, useState } from 'react';
-import { hashKey } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
 import { Button, Pagination } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CATALOG_PAGE_SIZE } from './data/api';
-import { catalogFailure, reusableLtiQueryKeys, useReusableCatalog } from './data/apiHooks';
+import { catalogFailure, useReusableCatalog } from './data/apiHooks';
 import { CatalogQuery, CatalogView } from './data/types';
 import CatalogFilters from './CatalogFilters';
 import CatalogTable from './CatalogTable';
 import CatalogDetailDrawer from './CatalogDetailDrawer';
-import CatalogGateContext from './CatalogGateContext';
 import CatalogStatus from './CatalogStatus';
 import messages from './messages';
 
-const gateQuery = hashKey(reusableLtiQueryKeys.list());
-
 export default function CatalogPage() {
+  const catalog = useReusableCatalog();
+  const failure = catalog.isError ? catalogFailure(catalog.error) : undefined;
+  const retry = () => {
+    void catalog.refetch();
+  };
+  const refused = failure?.state === 'unauthorized' || failure?.state === 'unsupported';
+  if (catalog.data && !refused) {
+    return <CatalogBrowser />;
+  }
+  return (
+    <CatalogStatus
+      failure={failure}
+      isPending={catalog.isPending}
+      isFetching={catalog.isFetching}
+      retry={retry}
+    />
+  );
+}
+
+function CatalogBrowser() {
   const intl = useIntl();
   const [query, setQuery] = useState<CatalogQuery>({});
   const [view, setView] = useState<CatalogView>('list');
@@ -23,12 +39,7 @@ export default function CatalogPage() {
   const catalog = useReusableCatalog(query);
   const failure = catalog.isError ? catalogFailure(catalog.error, query) : undefined;
   const page = !failure || failure.state === 'unavailable' ? catalog.data : undefined;
-  // The gate above renders the status of the default query; repeating it here would show two alerts,
-  // each with its own Retry, for one failed request.
-  const sharesGateQuery = hashKey(reusableLtiQueryKeys.list(query)) === gateQuery;
-  const gateRendersStatus = useContext(CatalogGateContext) && sharesGateQuery;
   const hasActiveFilters = Boolean(query.search || query.contextType || query.courseKey);
-  // A page past the end is an empty result the user must navigate out of, not an empty catalog.
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
 
   const updateQuery = useCallback((patch: Partial<CatalogQuery>) => {
@@ -38,6 +49,10 @@ export default function CatalogPage() {
   const clearFilters = () => {
     setQuery({});
     setFiltersKey(key => key + 1);
+  };
+
+  const retry = () => {
+    void catalog.refetch();
   };
 
   return (
@@ -59,47 +74,35 @@ export default function CatalogPage() {
           </Button>
         </div>
       )}
-      {page && catalog.isError && !gateRendersStatus && (
-        <CatalogStatus error={catalog.error} isPending={false} isFetching={catalog.isFetching}
-          retry={() => { void catalog.refetch(); }} />
+      <CatalogStatus
+        failure={failure}
+        isPending={catalog.isPending}
+        isFetching={catalog.isFetching}
+        retry={retry}
+      />
+      {page && page.results.length > 0 && (
+        <>
+          <CatalogTable rows={page.results} view={view} onSelect={setSelectedId} />
+          {page.count > CATALOG_PAGE_SIZE && (
+            <Pagination
+              pageCount={Math.ceil(page.count / CATALOG_PAGE_SIZE)}
+              currentPage={query.page ?? 1}
+              onPageSelect={(number: number) => setQuery({ ...query, page: number })}
+              paginationLabel={intl.formatMessage(messages.pagination)}
+            />
+          )}
+        </>
       )}
-      {page ?
-        (
-          page.results.length ?
-            (
-              <>
-                <CatalogTable rows={page.results} view={view} onSelect={setSelectedId} />
-                {page.count > CATALOG_PAGE_SIZE && (
-                  <Pagination
-                    pageCount={Math.ceil(page.count / CATALOG_PAGE_SIZE)}
-                    currentPage={query.page ?? 1}
-                    onPageSelect={(number: number) => setQuery({ ...query, page: number })}
-                    paginationLabel={intl.formatMessage(messages.pagination)}
-                  />
-                )}
-              </>
-            ) :
-            (
-              <div className="text-center my-5" role="status">
-                <p className="h4">{intl.formatMessage(isFilteredEmpty ? messages.empty : messages.noApps)}</p>
-                {isFilteredEmpty && (
-                  <Button variant="primary" onClick={clearFilters}>
-                    {intl.formatMessage(messages.clearFilters)}
-                  </Button>
-                )}
-              </div>
-            )
-        ) :
-        (failure?.state !== 'validation' && failure?.state !== 'invalidPage' && (
-          <CatalogStatus
-            error={catalog.error}
-            isPending={catalog.isPending}
-            isFetching={catalog.isFetching}
-            retry={() => {
-              void catalog.refetch();
-            }}
-          />
-        ))}
+      {page && !page.results.length && (
+        <div className="text-center my-5" role="status">
+          <p className="h4">{intl.formatMessage(isFilteredEmpty ? messages.empty : messages.noApps)}</p>
+          {isFilteredEmpty && (
+            <Button variant="primary" onClick={clearFilters}>
+              {intl.formatMessage(messages.clearFilters)}
+            </Button>
+          )}
+        </div>
+      )}
       {selectedId && <CatalogDetailDrawer configId={selectedId} onClose={() => setSelectedId(undefined)} />}
     </>
   );
