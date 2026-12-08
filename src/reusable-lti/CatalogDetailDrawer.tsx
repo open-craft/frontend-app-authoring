@@ -49,10 +49,6 @@ const isStoredValueField = (field: string): field is StoredValueField =>
 
 type StoredValueMessage = { id: string; defaultMessage: string; description?: string; };
 
-/**
- * The stored modes this release knows, keyed by value. A Map keeps inherited names such as `constructor`
- * or `toString` out of the lookup, so every unknown value really falls back to the localized label.
- */
 const storedValueMessages = new Map<string, StoredValueMessage>([
   ['public_key', messages.public_key],
   ['keyset_url', messages.keyset_url],
@@ -82,7 +78,6 @@ function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
     }
     return Array.isArray(value) ? value.join('\n') : String(value);
   };
-  /** A stored mode renders through its message; an unrecognized one never shows its wire token. */
   const storedValue = (value: string | null) => {
     if (!value) {
       return display(value);
@@ -139,8 +134,11 @@ export default function CatalogDetailDrawer({ configId, onClose }: { configId: s
   const intl = useIntl();
   const detail = useReusableConfiguration(configId);
   const failure = catalogFailure(detail.error);
-  const errorMessage = failure.state === 'unsupported' ? messages.detailMissing
-    : failure.state === 'unauthorized' ? messages.unauthorized : messages.detailFailed;
+  const errorMessage = failure.state === 'unsupported' ?
+    messages.detailMissing
+    : failure.state === 'unauthorized'
+    ? messages.unauthorized
+    : messages.detailFailed;
   return (
     <ModalDialog
       isOpen

@@ -40,7 +40,6 @@ function isConfigurationContext(value: unknown): boolean {
     && (value.key === undefined || typeof value.key === 'string');
 }
 
-/** HTTP payloads are untyped, so one shared guard keeps malformed rows out of both list and detail. */
 function isCatalogRow(value: unknown): boolean {
   if (!isRecord(value)) {
     return false;
@@ -88,7 +87,6 @@ function isConfigurationDetail(value: unknown): boolean {
     && typeof privacy.data_sharing_notice === 'string';
 }
 
-/** A malformed success response is a retryable failure, never a catalog state or row. */
 export class MalformedResponseError extends Error {}
 
 export async function getReusableConfigurations(query: CatalogQuery = {}): Promise<CatalogPage> {
@@ -109,7 +107,6 @@ export async function getReusableConfiguration(configId: string): Promise<Config
   return camelCaseObject(data);
 }
 
-// Keep the protocol's numeric version members intact across the camelCase boundary.
 function configurationBody(input: CreateConfigurationInput | UpdateConfigurationInput) {
   const { lti1p1, lti1p3, ...settings } = input;
   return {

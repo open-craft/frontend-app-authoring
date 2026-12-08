@@ -1,4 +1,3 @@
-// Released 81765a6 wire fixtures shared by HTTP and catalog journey tests.
 export const row = {
   config_id: '1e770d62-84b7-450a-b9fa-5f7426a190c1',
   name: 'Shared tool',

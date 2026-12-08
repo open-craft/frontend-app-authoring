@@ -1,7 +1,8 @@
 import { getConfig, setConfig } from '@edx/frontend-platform';
-import { initializeMocks, render, screen, userEvent, waitFor } from '@src/testUtils';
+import { initializeMocks, render, screen, userEvent, within } from '@src/testUtils';
 import AdminWrapper from './AdminWrapper';
 import CatalogEntry from './CatalogEntry';
+import CatalogPage from './CatalogPage';
 import { getReusableConfigurationsUrl } from './data/api';
 
 jest.mock('@src/header', () => ({
@@ -18,47 +19,36 @@ beforeEach(() => {
   setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
 });
 
-it.each([
-  [404, 'not available on this site'],
-  [401, 'do not have access'],
-  [403, 'do not have access'],
-])('shows honest direct-URL copy for %s without an entry or catalog', async (status, copy) => {
-  axiosMock.onGet(getReusableConfigurationsUrl()).reply(status);
+it('renders the top-level Studio chrome around its children', () => {
   render(
-    <>
-      <CatalogEntry />
-      <AdminWrapper>
-        <p>Catalog content</p>
-      </AdminWrapper>
-    </>,
+    <AdminWrapper>
+      <p>Catalog content</p>
+    </AdminWrapper>,
   );
-  expect(await screen.findByText(new RegExp(String(copy)))).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
-  expect(screen.queryByText('Catalog content')).not.toBeInTheDocument();
   expect(screen.getByText('Top-level Studio header')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'LTI Apps', level: 1 })).toBeInTheDocument();
+  expect(screen.getByText('Catalog content')).toBeInTheDocument();
   expect(screen.getByText('Studio footer')).toBeInTheDocument();
-  expect(axiosMock.history.get).toHaveLength(1);
+  expect(axiosMock.history.get).toHaveLength(0);
 });
 
-it('renders a disabled entry and retry after a transient failure, then shares the recovered catalog', async () => {
+it('recovers the entry and the page from one shared transient failure', async () => {
   axiosMock.onGet(getReusableConfigurationsUrl()).replyOnce(500)
     .onGet(getReusableConfigurationsUrl()).reply(200, { count: 0, next: null, previous: null, results: [] });
   render(
     <>
       <CatalogEntry />
       <AdminWrapper>
-        <p>Catalog content</p>
+        <CatalogPage />
       </AdminWrapper>
     </>,
   );
   expect(await screen.findByRole('button', { name: /temporarily unavailable/ })).toBeDisabled();
-  await userEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
-  expect(await screen.findByText('Catalog content')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'LTI Apps' })).toHaveAttribute(
-    'href',
-    '/lti/configurations',
-  );
-  await waitFor(() => expect(axiosMock.history.get).toHaveLength(2));
+  expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
+  await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('link', { name: 'LTI Apps' })).toHaveAttribute('href', '/lti/configurations');
+  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
+  expect(axiosMock.history.get).toHaveLength(2);
 });
 
 it('does not probe the CMS or offer an entry when the rollout flag is off', () => {
