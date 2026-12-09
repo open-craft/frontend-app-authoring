@@ -2,8 +2,25 @@ import { useMemo } from 'react';
 import { Button, Card, CardView, DataTable, Icon } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogRow, CatalogView } from './data/types';
-import { accessLabel, contextIcon, contextLabel, versionLabel } from './ConfigurationMetadata';
+import {
+  accessLabel,
+  contextIcon,
+  contextLabel,
+  nameLabel,
+  shortConfigId,
+  versionLabel,
+} from './ConfigurationMetadata';
 import messages from './messages';
+
+function ConfigName({ row }: { row: CatalogRow; }) {
+  const intl = useIntl();
+  return (
+    <div>
+      <div className="h4 mb-0">{nameLabel(row, intl)}</div>
+      <div className="small text-muted">({shortConfigId(row)})</div>
+    </div>
+  );
+}
 
 function ContextLabel({ row, truncate = false }: { row: CatalogRow; truncate?: boolean; }) {
   const intl = useIntl();
@@ -55,7 +72,7 @@ function DetailsButton({ row, onSelect }: { row: CatalogRow; onSelect: (configId
       className="p-0"
       onClick={() => onSelect(row.configId)}
       aria-label={intl.formatMessage(messages.viewDetails, {
-        name: row.name,
+        name: nameLabel(row, intl),
         id: row.configId,
       })}
     >
@@ -74,12 +91,7 @@ export default function CatalogTable({ rows, view, onSelect }: {
     {
       Header: intl.formatMessage(messages.name),
       accessor: 'name',
-      Cell: ({ row }: { row: { original: CatalogRow; }; }) => (
-        <div>
-          <div className="h4 mb-0">{row.original.name}</div>
-          <div className="small text-muted">({row.original.configId.slice(0, 8)})</div>
-        </div>
-      ),
+      Cell: ({ row }: { row: { original: CatalogRow; }; }) => <ConfigName row={row.original} />,
     },
     {
       Header: intl.formatMessage(messages.context),
@@ -106,10 +118,7 @@ export default function CatalogTable({ rows, view, onSelect }: {
     function CatalogCard({ original }: { original: CatalogRow; }) {
       return (
         <Card className="h-100">
-          <Card.Header
-            title={<span className="h4">{original.name}</span>}
-            subtitle={<ContextLabel row={original} truncate />}
-          />
+          <Card.Header title={<ConfigName row={original} />} subtitle={<ContextLabel row={original} truncate />} />
           <Card.Section>
             <div className="mb-3">
               <VersionAndAccess row={original} />

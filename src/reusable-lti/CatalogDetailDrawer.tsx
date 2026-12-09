@@ -3,7 +3,7 @@ import { Alert, Button, ModalDialog, Spinner } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { catalogFailure, useReusableConfiguration } from './data/apiHooks';
 import { ConfigurationDetail, Privacy } from './data/types';
-import { accessLabel, contextLabel, versionLabel } from './ConfigurationMetadata';
+import { accessLabel, contextLabel, nameLabel, versionLabel } from './ConfigurationMetadata';
 import messages from './messages';
 
 const detailFields = [
@@ -86,7 +86,7 @@ function DetailContent({ detail }: { detail: ConfigurationDetail; }) {
   };
   return (
     <>
-      <h3>{detail.name}</h3>
+      <h3>{nameLabel(detail, intl)}</h3>
       <p>{intl.formatMessage(messages[!detail.context || !detail.version ? 'needsConfiguration' : 'readiness'])}</p>
       <dl>
         <dt>{intl.formatMessage(messages.configurationId)}</dt>

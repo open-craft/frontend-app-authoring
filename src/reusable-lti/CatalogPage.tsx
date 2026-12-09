@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button, Pagination } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CATALOG_PAGE_SIZE } from './data/api';
 import { catalogFailure, useReusableCatalog } from './data/apiHooks';
 import { CatalogQuery, CatalogView } from './data/types';
-import CatalogFilters from './CatalogFilters';
+import CatalogFilters, { CatalogFiltersHandle } from './CatalogFilters';
 import CatalogTable from './CatalogTable';
 import CatalogDetailDrawer from './CatalogDetailDrawer';
 import CatalogStatus from './CatalogStatus';
@@ -34,21 +34,35 @@ function CatalogBrowser() {
   const intl = useIntl();
   const [query, setQuery] = useState<CatalogQuery>({});
   const [view, setView] = useState<CatalogView>('list');
-  const [filtersKey, setFiltersKey] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
+  const filtersRef = useRef<CatalogFiltersHandle>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const pendingPageCount = useRef<number>();
   const catalog = useReusableCatalog(query);
   const failure = catalog.isError ? catalogFailure(catalog.error, query) : undefined;
   const page = !failure || failure.state === 'unavailable' ? catalog.data : undefined;
   const hasActiveFilters = Boolean(query.search || query.contextType || query.courseKey);
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
+  const pageCount = Math.ceil((page?.count ?? pendingPageCount.current ?? 0) / CATALOG_PAGE_SIZE);
+  const showPager = pageCount > 1 && (!failure || failure.state === 'unavailable');
 
   const updateQuery = useCallback((patch: Partial<CatalogQuery>) => {
+    pendingPageCount.current = undefined;
     setQuery(previous => ({ ...previous, ...patch, page: 1 }));
   }, []);
 
+  const selectPage = (number: number) => {
+    if (page) {
+      pendingPageCount.current = page.count;
+    }
+    resultsHeadingRef.current?.focus();
+    setQuery(previous => ({ ...previous, page: number }));
+  };
+
   const clearFilters = () => {
+    pendingPageCount.current = undefined;
+    filtersRef.current?.resetAndFocusSearch();
     setQuery({});
-    setFiltersKey(key => key + 1);
   };
 
   const retry = () => {
@@ -58,7 +72,7 @@ function CatalogBrowser() {
   return (
     <>
       <CatalogFilters
-        key={filtersKey}
+        ref={filtersRef}
         query={query}
         onChange={updateQuery}
         view={view}
@@ -66,12 +80,11 @@ function CatalogBrowser() {
         page={page}
         courseKeyError={failure?.state === 'validation' ? failure.courseKeyError : undefined}
       />
+      <h2 ref={resultsHeadingRef} tabIndex={-1} className="h4 mb-3">{intl.formatMessage(messages.resultsHeading)}</h2>
       {failure?.state === 'invalidPage' && (
         <div role="status" className="my-4">
           <p>{intl.formatMessage(messages.invalidPage)}</p>
-          <Button onClick={() => setQuery(previous => ({ ...previous, page: 1 }))}>
-            {intl.formatMessage(messages.firstPage)}
-          </Button>
+          <Button onClick={() => selectPage(1)}>{intl.formatMessage(messages.firstPage)}</Button>
         </div>
       )}
       <CatalogStatus
@@ -80,18 +93,14 @@ function CatalogBrowser() {
         isFetching={catalog.isFetching}
         retry={retry}
       />
-      {page && page.results.length > 0 && (
-        <>
-          <CatalogTable rows={page.results} view={view} onSelect={setSelectedId} />
-          {page.count > CATALOG_PAGE_SIZE && (
-            <Pagination
-              pageCount={Math.ceil(page.count / CATALOG_PAGE_SIZE)}
-              currentPage={query.page ?? 1}
-              onPageSelect={(number: number) => setQuery({ ...query, page: number })}
-              paginationLabel={intl.formatMessage(messages.pagination)}
-            />
-          )}
-        </>
+      {page && page.results.length > 0 && <CatalogTable rows={page.results} view={view} onSelect={setSelectedId} />}
+      {showPager && (
+        <Pagination
+          pageCount={pageCount}
+          currentPage={query.page ?? 1}
+          onPageSelect={selectPage}
+          paginationLabel={intl.formatMessage(messages.pagination)}
+        />
       )}
       {page && !page.results.length && (
         <div className="text-center my-5" role="status">

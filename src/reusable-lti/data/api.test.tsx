@@ -87,6 +87,15 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
   expect(axiosMock.history.get[1].params).toMatchObject({ version: 'unknown', page: 1 });
 });
 
+it('accepts a migrated null name but keeps the rest of the row guard strict', async () => {
+  axiosMock.onGet(url()).replyOnce(200, { ...page, results: [{ ...row, name: null }] });
+  expect(await getReusableConfigurations()).toMatchObject({ results: [{ configId: row.config_id, name: null }] });
+
+  axiosMock.resetHandlers();
+  axiosMock.onGet(url()).replyOnce(200, { ...page, results: [{ ...row, created_at: null }] });
+  await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
+});
+
 it('classifies a collection 404 as unsupported without refetching, and a missing detail as isolated from the catalog', async () => {
   axiosMock.onGet(url()).reply(404);
   const wrapper = makeQueryClientWrapper(queryClient);
@@ -206,6 +215,7 @@ it('shares the default list request, reuses the remounted cache, and keys filter
   const list = renderHook(() => useReusableCatalog({ page: 1, ordering: 'name' }), { wrapper });
   await waitFor(() => expect(list.result.current.data).toEqual(expected));
   expect(shared.result.current.data).toEqual(list.result.current.data);
+  expect(axiosMock.history.get[0].params).not.toHaveProperty('ordering');
   list.rerender();
   list.unmount();
   const remount = renderHook(() => useReusableCatalog(), { wrapper });
@@ -271,7 +281,6 @@ it('returns one-time credentials only from create, refreshes a mounted list on m
   });
   // The mounted list refetches and shows the fresh server page; no credentials leak into it.
   await waitFor(() => expect(list.result.current.data).toEqual(empty));
-  expect(list.result.current.data).not.toHaveProperty('results.0.oneTimeCredentials');
   expect(axiosMock.history.get).toHaveLength(2);
 
   const update = renderHook(() => useUpdateReusableConfiguration(), { wrapper });
