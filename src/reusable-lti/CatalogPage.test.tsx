@@ -129,6 +129,11 @@ it('serves the default catalog from one request and keeps filters through paging
     page: 2,
   });
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently added/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Recently added' }));
+  expect(await screen.findByText('Recent only')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('Showing 1–1 of 21');
+  expect(axiosMock.history.get).toHaveLength(6);
+  await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently added/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Last updated' }));
   expect(await screen.findByText('Updated only')).toBeInTheDocument();
   expect(axiosMock.history.get[6].params).toMatchObject({ ordering: '-updated_at', page: 1 });
