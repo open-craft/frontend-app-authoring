@@ -40,11 +40,13 @@ function CatalogBrowser() {
   const pendingPageCount = useRef<number>();
   const catalog = useReusableCatalog(query);
   const failure = catalog.isError ? catalogFailure(catalog.error, query) : undefined;
-  const page = !failure || failure.state === 'unavailable' ? catalog.data : undefined;
+  // A retryable failure keeps showing the results already loaded.
+  const resultsShown = !failure || failure.state === 'unavailable';
+  const page = resultsShown ? catalog.data : undefined;
   const hasActiveFilters = Boolean(query.search || query.contextType || query.courseKey);
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
   const pageCount = Math.ceil((page?.count ?? pendingPageCount.current ?? 0) / CATALOG_PAGE_SIZE);
-  const showPager = pageCount > 1 && (!failure || failure.state === 'unavailable');
+  const showPager = pageCount > 1 && resultsShown;
 
   const updateQuery = useCallback((patch: Partial<CatalogQuery>) => {
     pendingPageCount.current = undefined;
