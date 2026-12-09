@@ -91,6 +91,7 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(screen.getAllByText('Read only')).toHaveLength(18);
   expect(screen.getAllByText('Needs configuration').length).toBeGreaterThan(0);
   expect(axiosMock.history.get).toHaveLength(1);
+  expect(axiosMock.history.get[0].params).not.toHaveProperty('ordering');
   await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -136,6 +137,94 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(screen.queryByRole('button', { name: /Create|Edit|Delete|Archive|View As/ })).not.toBeInTheDocument();
 });
 
+it('keeps the pager while an uncached page loads but not while new filters load', async () => {
+  const firstPage = Array.from({ length: 20 }, (_, index) => ({
+    ...row,
+    config_id: `first-page-${index}`,
+    name: 'Shared app',
+  }));
+  const secondPage = Array.from({ length: 5 }, (_, index) => ({
+    ...row,
+    config_id: `second-page-${index}`,
+    name: 'Shared app',
+  }));
+  const filteredPage = Array.from({ length: 2 }, (_, index) => ({
+    ...row,
+    config_id: `filtered-${index}`,
+    name: 'Filtered app',
+  }));
+  let releaseSecondPage = () => {};
+  const secondPageGate = new Promise<void>(resolve => {
+    releaseSecondPage = resolve;
+  });
+  let releaseFilteredPage = () => {};
+  const filteredPageGate = new Promise<void>(resolve => {
+    releaseFilteredPage = resolve;
+  });
+  axiosMock.onGet(url()).reply(async config => {
+    const isSecondPage = config.params.page === 2;
+    if (isSecondPage) {
+      await secondPageGate;
+    }
+    if (config.params.context_type === 'course') {
+      await filteredPageGate;
+      return [200, { count: 2, next: null, previous: null, results: filteredPage }];
+    }
+    return [200, {
+      count: 25,
+      next: isSecondPage ? null : 'next',
+      previous: isSecondPage ? 'previous' : null,
+      results: isSecondPage ? secondPage : firstPage,
+    }];
+  });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  expect(screen.getAllByText('Shared app')).toHaveLength(20);
+  expect(axiosMock.history.get[0].params).not.toHaveProperty('ordering');
+  await userEvent.click(screen.getByRole('button', { name: /Sort by: Name A–Z/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
+  expect(axiosMock.history.get).toHaveLength(1);
+  expect(axiosMock.history.get[0].params).not.toHaveProperty('ordering');
+  const heading = screen.getByRole('heading', { name: 'App results' });
+  expect(heading).not.toHaveFocus();
+
+  const nextPage = screen.getAllByRole('button', { name: /Page 2/ })[0];
+  nextPage.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByRole('navigation', { name: 'Configuration pages' })).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  await waitFor(() => expect(heading).toHaveFocus());
+
+  await act(async () => {
+    releaseSecondPage();
+  });
+  const table = await screen.findByRole('table');
+  expect(within(table).getAllByRole('row')).toHaveLength(6);
+  expect(screen.getByRole('status')).toHaveTextContent('Showing 21–25 of 25');
+  expect(screen.getAllByText('Shared app')).toHaveLength(5);
+  expect(screen.getByRole('navigation', { name: 'Configuration pages' })).toBeInTheDocument();
+  expect(heading).toHaveFocus();
+  expect(axiosMock.history.get[1].params).toMatchObject({ page: 2 });
+  expect(axiosMock.history.get[1].params).not.toHaveProperty('ordering');
+
+  await userEvent.click(screen.getByRole('button', { name: /Creation context: All contexts/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Course' }));
+  expect(screen.queryByRole('navigation', { name: 'Configuration pages' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+  await act(async () => {
+    releaseFilteredPage();
+  });
+  const filteredTable = await screen.findByRole('table');
+  expect(within(filteredTable).getAllByRole('row')).toHaveLength(3);
+  expect(screen.queryByRole('navigation', { name: 'Configuration pages' })).not.toBeInTheDocument();
+  expect(axiosMock.history.get[2].params).toMatchObject({ context_type: 'course', page: 1 });
+});
+
 it('shows empty states, addresses a server-rejected course key, and clears filters', async () => {
   axiosMock.onGet(url()).reply(config =>
     config.params.course_key === 'bad'
@@ -152,6 +241,7 @@ it('shows empty states, addresses a server-rejected course key, and clears filte
   await userEvent.type(screen.getByLabelText('Applicable course key'), 'bad');
   await userEvent.tab();
   expect(await screen.findByText('Enter a valid course key.')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid course key.');
   expect(screen.getByLabelText('Applicable course key')).toHaveAttribute('aria-invalid', 'true');
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument();
@@ -162,8 +252,78 @@ it('shows empty states, addresses a server-rejected course key, and clears filte
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
   expect(screen.getByLabelText('Applicable course key')).toHaveValue('');
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
+});
+
+it('discards a search still waiting in the debounce when another filter is cleared', async () => {
+  axiosMock.onGet(url()).reply(config => [200, config.params.search ? page : empty]);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Creation context: All contexts/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Course' }));
+  expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
+  const requestsBeforeTyping = axiosMock.history.get.length;
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveFocus();
+  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 500));
+  });
+  expect(axiosMock.history.get).toHaveLength(requestsBeforeTyping);
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
+  expect(screen.queryByText('Shared tool')).not.toBeInTheDocument();
+});
+
+it('keeps duplicate and unnamed rows addressable in both views instead of rejecting the page', async () => {
+  const duplicate = { ...row, config_id: 'aaaaaaaa-1111-2222-3333-444444444444', name: 'Shared app' };
+  const sameName = { ...row, config_id: 'bbbbbbbb-1111-2222-3333-444444444444', name: 'Shared app' };
+  const unnamed = { ...row, config_id: 'cccccccc-1111-2222-3333-444444444444', name: null };
+  axiosMock.onGet(url()).reply(200, { count: 3, next: null, previous: null, results: [duplicate, sameName, unnamed] });
+  axiosMock.onGet(getReusableConfigurationUrl(unnamed.config_id)).reply(200, {
+    ...detail,
+    config_id: unnamed.config_id,
+    name: null,
+  });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  const table = await screen.findByRole('table');
+  expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument();
+  expect(screen.getAllByText('Shared app')).toHaveLength(2);
+  expect(within(table).getByText('Unnamed configuration')).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: `View details for Shared app (${duplicate.config_id})` }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: `View details for Shared app (${sameName.config_id})` }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: `View details for Unnamed configuration (${unnamed.config_id})` }),
+  ).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.getAllByText('Shared app')).toHaveLength(2);
+  expect(screen.getByText('(aaaaaaaa)')).toBeInTheDocument();
+  expect(screen.getByText('(bbbbbbbb)')).toBeInTheDocument();
+  expect(screen.getByText('(cccccccc)')).toBeInTheDocument();
+
+  await userEvent.click(
+    screen.getByRole('button', { name: `View details for Unnamed configuration (${unnamed.config_id})` }),
+  );
+  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
+  expect(await within(drawer).findByRole('heading', { name: 'Unnamed configuration' })).toBeInTheDocument();
+  expect(within(drawer).getByText(unnamed.config_id)).toBeInTheDocument();
 });
 
 it('offers a way out of an out-of-range page instead of claiming an empty catalog', async () => {

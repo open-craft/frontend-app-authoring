@@ -11,17 +11,23 @@ import {
 
 export const CATALOG_PAGE_SIZE = 20;
 
+const NON_DEFAULT_ORDERING: Partial<Record<NonNullable<CatalogQuery['ordering']>, string>> = {
+  recent: '-created_at',
+  updated: '-updated_at',
+};
+
 export const getReusableConfigurationsUrl = () => `${getConfig().STUDIO_BASE_URL}/api/lti_consumer/v1/configurations/`;
 export const getReusableConfigurationUrl = (configId: string) =>
   `${getReusableConfigurationsUrl()}${encodeURIComponent(configId)}/`;
 
 export function catalogParameters(query: CatalogQuery = {}) {
+  const ordering = query.ordering ? NON_DEFAULT_ORDERING[query.ordering] : undefined;
   return {
     search: query.search || undefined,
     context_type: query.contextType,
     version: query.version,
     course_key: query.courseKey,
-    ordering: { recent: '-created_at', name: 'name', updated: '-updated_at' }[query.ordering ?? 'name'],
+    ...(ordering ? { ordering } : {}),
     page: query.page ?? 1,
   };
 }
@@ -44,7 +50,8 @@ function isCatalogRow(value: unknown): boolean {
   if (!isRecord(value)) {
     return false;
   }
-  return ['config_id', 'name', 'created_at', 'updated_at'].every(key => typeof value[key] === 'string')
+  return isNullableString(value.name)
+    && ['config_id', 'created_at', 'updated_at'].every(key => typeof value[key] === 'string')
     && (value.version === null || (typeof value.version === 'string' && VERSIONS.includes(value.version)))
     && typeof value.ags_mode === 'string' && AGS_MODES.includes(value.ags_mode)
     && ['can_manage', 'deep_linking_enabled', 'nrps_enabled'].every(key => typeof value[key] === 'boolean')

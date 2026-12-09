@@ -3,6 +3,13 @@ import { Business, InfoOutline, Public, School } from '@openedx/paragon/icons';
 import { CatalogRow } from './data/types';
 import messages from './messages';
 
+export const shortConfigId = (row: CatalogRow): string => row.configId.slice(0, 8);
+
+export const nameLabel = (row: CatalogRow, intl: IntlShape): string => {
+  const name = row.name ?? '';
+  return name.trim() ? name : intl.formatMessage(messages.unnamedConfiguration);
+};
+
 export const contextIcon = (row: CatalogRow) => {
   if (!row.context) {
     return InfoOutline;

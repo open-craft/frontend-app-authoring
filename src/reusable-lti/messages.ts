@@ -151,6 +151,11 @@ export default defineMessages({
     defaultMessage: 'Name',
     description: 'Configuration name label.',
   },
+  unnamedConfiguration: {
+    id: 'reusable-lti.unnamedConfiguration',
+    defaultMessage: 'Unnamed configuration',
+    description: 'Fallback name for a legacy configuration stored without a name; the short ID beside it identifies it.',
+  },
   nameAsc: {
     id: 'reusable-lti.nameAsc',
     defaultMessage: 'Name A–Z',
@@ -175,6 +180,11 @@ export default defineMessages({
     id: 'reusable-lti.clearFilters',
     defaultMessage: 'Clear filters',
     description: 'Resets the catalog search and filters after no matches.',
+  },
+  resultsHeading: {
+    id: 'reusable-lti.resultsHeading',
+    defaultMessage: 'App results',
+    description: 'Heading above the catalog results; it receives focus after paging so the new page is announced.',
   },
   showingCount: {
     id: 'reusable-lti.showingCount',

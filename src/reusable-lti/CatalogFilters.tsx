@@ -1,9 +1,11 @@
 import {
   ChangeEvent,
   ComponentType,
+  forwardRef,
   KeyboardEvent,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -60,27 +62,33 @@ function FilterDropdown({ id, label, selected, options, onSelect, icon, size }: 
   );
 }
 
-export default function CatalogFilters({ query, onChange, view, onViewChange, page, courseKeyError }: {
+export interface CatalogFiltersHandle {
+  resetAndFocusSearch: () => void;
+}
+
+interface CatalogFiltersProps {
   query: CatalogQuery;
   onChange: (patch: Partial<CatalogQuery>) => void;
   view: CatalogView;
   onViewChange: (view: CatalogView) => void;
   page?: CatalogPage;
   courseKeyError?: string;
-}) {
+}
+
+const CatalogFilters = forwardRef<CatalogFiltersHandle, CatalogFiltersProps>(function CatalogFilters({
+  query,
+  onChange,
+  view,
+  onViewChange,
+  page,
+  courseKeyError,
+}, ref) {
   const intl = useIntl();
   const [searchInput, setSearchInput] = useState(query.search ?? '');
   const [courseKeyInput, setCourseKeyInput] = useState(query.courseKey ?? '');
   const appliedSearch = useRef(query.search ?? '');
   const appliedCourseKey = useRef(query.courseKey ?? '');
-
-  useEffect(() => {
-    appliedSearch.current = query.search ?? '';
-  }, [query.search]);
-
-  useEffect(() => {
-    appliedCourseKey.current = query.courseKey ?? '';
-  }, [query.courseKey]);
+  const searchFieldRef = useRef<HTMLDivElement>(null);
 
   const commitSearch = useCallback((value: string) => {
     const search = value.trim();
@@ -101,10 +109,21 @@ export default function CatalogFilters({ query, onChange, view, onViewChange, pa
     }
   }, [courseKeyInput, onChange]);
 
-  const handleSearchChange = (value: string) => {
+  const resetAndFocusSearch = useCallback(() => {
+    applySearch.cancel();
+    appliedSearch.current = '';
+    appliedCourseKey.current = '';
+    setSearchInput('');
+    setCourseKeyInput('');
+    searchFieldRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [applySearch]);
+
+  useImperativeHandle(ref, () => ({ resetAndFocusSearch }), [resetAndFocusSearch]);
+
+  const handleSearchChange = useCallback((value: string) => {
     setSearchInput(value);
     applySearch(value);
-  };
+  }, [applySearch]);
 
   const handleSearchSubmit = (value: string) => {
     applySearch.cancel();
@@ -141,7 +160,7 @@ export default function CatalogFilters({ query, onChange, view, onViewChange, pa
     <>
       <div className="d-flex flex-wrap align-items-center mb-3" style={{ gap: '1rem 3rem' }}>
         <div className="d-flex flex-wrap align-items-center flex-grow-1" style={{ gap: '0.5rem' }}>
-          <div style={{ flex: '0 1 245px', minWidth: '12rem' }}>
+          <div ref={searchFieldRef} style={{ flex: '0 1 245px', minWidth: '12rem' }}>
             <SearchField
               className="w-100"
               label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
@@ -213,9 +232,15 @@ export default function CatalogFilters({ query, onChange, view, onViewChange, pa
           }}
         />
         {courseKeyError
-          ? <Form.Control.Feedback id="lti-course-error" type="invalid">{courseKeyError}</Form.Control.Feedback>
+          ? (
+            <Form.Control.Feedback id="lti-course-error" type="invalid" role="alert">
+              {courseKeyError}
+            </Form.Control.Feedback>
+          )
           : <Form.Text id="lti-course-help" className="small">{intl.formatMessage(messages.courseKeyHelp)}</Form.Text>}
       </Form.Group>
     </>
   );
-}
+});
+
+export default CatalogFilters;

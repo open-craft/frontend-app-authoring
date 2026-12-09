@@ -8,7 +8,7 @@ export type ToolKeyMode = 'public_key' | 'keyset_url';
 
 export interface CatalogRow {
   configId: string;
-  name: string;
+  name: string | null;
   version: LtiVersion | null;
   createdAt: string;
   updatedAt: string;
