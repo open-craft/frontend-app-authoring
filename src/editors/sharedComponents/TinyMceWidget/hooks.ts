@@ -6,6 +6,7 @@ import {
 } from 'react';
 import { getConfig } from '@edx/frontend-platform';
 import { getLocale, isRtl } from '@edx/frontend-platform/i18n';
+import { logError } from '@edx/frontend-platform/logging';
 import { a11ycheckerCss } from 'frontend-components-tinymce-advanced-plugins';
 import { isEmpty } from 'lodash';
 import tinyMCEStyles, { getEditorStyles } from '../../data/constants/tinyMCEStyles';
@@ -515,6 +516,33 @@ const injectThemeStylesheets = (editor, urls: string[]) => {
   });
 };
 
+/**
+ * Append the CSS added by plugins on the TinyMCE config slot after the editor's own styles.
+ */
+export const withPluginContentStyles = (coreStyles: string, pluginStyles: string[] = []): string => (
+  pluginStyles.length ? [coreStyles, ...pluginStyles].join('\n') : coreStyles
+);
+
+/**
+ * Run the editor's own setup, then each setup added by plugins on the TinyMCE config
+ * slot, in order. A plugin setup that throws is logged and does not stop the others.
+ */
+export const withPluginSetups = (coreSetup, pluginSetups: Array<(editor: any) => void> = []) => {
+  if (!pluginSetups.length) {
+    return coreSetup;
+  }
+  return (editor) => {
+    coreSetup(editor);
+    pluginSetups.forEach((pluginSetup) => {
+      try {
+        pluginSetup(editor);
+      } catch (error) {
+        logError(error);
+      }
+    });
+  };
+};
+
 export const editorConfig = ({
   editorType,
   useMfeTheming,
@@ -546,7 +574,22 @@ export const editorConfig = ({
     imageToolbar,
     quickbarsInsertToolbar,
     quickbarsSelectionToolbar,
+    setup: pluginSetups,
+    contentStyle: pluginContentStyles,
+    formats: pluginFormats,
   } = pluginConfig({ placeholder, editorType, enableImageUpload });
+  const coreSetup = setupCustomBehavior({
+    editorType,
+    updateContent,
+    openImgModal,
+    openSourceCodeModal,
+    lmsEndpointUrl,
+    setImage: setSelection,
+    // @ts-ignore FIXME: 'content' is not an accepted parameter of setupCustomBehavior()
+    content,
+    images,
+    learningContextId,
+  });
   const isLocaleRtl = isRtl(getLocale());
   return {
     onInit: (_evt, editor) => {
@@ -561,7 +604,10 @@ export const editorConfig = ({
       ...config,
       skin: false,
       content_css: false,
-      content_style: contentStyle({ editorType, useMfeTheming }) + a11ycheckerCss,
+      content_style: withPluginContentStyles(
+        contentStyle({ editorType, useMfeTheming }) + a11ycheckerCss,
+        pluginContentStyles,
+      ),
       min_height: minHeight,
       max_height: maxHeight,
       contextmenu: 'link table',
@@ -569,19 +615,8 @@ export const editorConfig = ({
       document_base_url: baseURL,
       imagetools_cors_hosts: [removeProtocolFromUrl(lmsEndpointUrl), removeProtocolFromUrl(studioEndpointUrl)],
       imagetools_toolbar: imageToolbar,
-      formats: { label: { inline: 'label' } },
-      setup: setupCustomBehavior({
-        editorType,
-        updateContent,
-        openImgModal,
-        openSourceCodeModal,
-        lmsEndpointUrl,
-        setImage: setSelection,
-        // @ts-ignore FIXME: 'content' is not an accepted parameter of setupCustomBehavior()
-        content,
-        images,
-        learningContextId,
-      }),
+      formats: { ...pluginFormats, label: { inline: 'label' } },
+      setup: withPluginSetups(coreSetup, pluginSetups),
       quickbars_insert_toolbar: quickbarsInsertToolbar,
       quickbars_selection_toolbar: quickbarsSelectionToolbar,
       quickbars_image_toolbar: false,
