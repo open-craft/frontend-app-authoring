@@ -32,67 +32,8 @@ export function catalogParameters(query: CatalogQuery = {}) {
   };
 }
 
-const VERSIONS = ['lti_1p1', 'lti_1p3'];
-const AGS_MODES = ['disabled', 'declarative', 'programmatic'];
-const CONTEXT_TYPES = ['course', 'organization', 'site'];
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const isNullableString = (value: unknown) => value === null || typeof value === 'string';
-
-function isConfigurationContext(value: unknown): boolean {
-  return isRecord(value)
-    && typeof value.type === 'string' && CONTEXT_TYPES.includes(value.type)
-    && (value.key === undefined || typeof value.key === 'string');
-}
-
-function isCatalogRow(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return isNullableString(value.name)
-    && ['config_id', 'created_at', 'updated_at'].every(key => typeof value[key] === 'string')
-    && (value.version === null || (typeof value.version === 'string' && VERSIONS.includes(value.version)))
-    && typeof value.ags_mode === 'string' && AGS_MODES.includes(value.ags_mode)
-    && ['can_manage', 'deep_linking_enabled', 'nrps_enabled'].every(key => typeof value[key] === 'boolean')
-    && (value.context === null || isConfigurationContext(value.context));
-}
-
-function isCatalogPage(value: unknown): boolean {
-  return isRecord(value)
-    && Number.isInteger(value.count) && (value.count as number) >= 0
-    && isNullableString(value.next)
-    && isNullableString(value.previous)
-    && Array.isArray(value.results)
-    && value.results.every(isCatalogRow);
-}
-
-function isConfigurationDetail(value: unknown): boolean {
-  if (!isRecord(value) || !isCatalogRow(value) || !isRecord(value.privacy)) {
-    return false;
-  }
-  const privacy = value.privacy;
-  return ['description', 'deep_linking_launch_url', 'display_name', 'open_tool_in', 'launch_button_text']
-    .every(key => typeof value[key] === 'string')
-    && ['launch_url', 'oidc_url', 'tool_key_mode', 'client_id', 'deployment_id']
-      .every(key => isNullableString(value[key]))
-    && ['redirect_uris', 'custom_parameters'].every(key => {
-      const items = value[key];
-      return Array.isArray(items) && items.every(item => typeof item === 'string');
-    })
-    && [
-      'tool_key_configured',
-      'enable_grading',
-      'accept_grades_after_due_date',
-      'send_extra_parameters',
-      'hide_external_tool',
-    ]
-      .every(key => typeof value[key] === 'boolean')
-    && ['grade_weight', 'inline_height', 'modal_height', 'modal_width'].every(key => typeof value[key] === 'number')
-    && ['share_username', 'share_full_name', 'share_email', 'require_user_confirmation']
-      .every(key => typeof privacy[key] === 'boolean')
-    && typeof privacy.data_sharing_notice === 'string';
-}
 
 export class MalformedResponseError extends Error {}
 
@@ -100,7 +41,8 @@ export async function getReusableConfigurations(query: CatalogQuery = {}): Promi
   const { data } = await getAuthenticatedHttpClient().get(getReusableConfigurationsUrl(), {
     params: catalogParameters(query),
   });
-  if (!isCatalogPage(data)) {
+  // A CMS 200 can still be HTML (e.g. a sign-in page) or lack the results the page needs.
+  if (!isRecord(data) || typeof data.count !== 'number' || !Array.isArray(data.results)) {
     throw new MalformedResponseError('Unexpected reusable configuration catalog response');
   }
   return camelCaseObject(data) as CatalogPage;
@@ -108,7 +50,8 @@ export async function getReusableConfigurations(query: CatalogQuery = {}): Promi
 
 export async function getReusableConfiguration(configId: string): Promise<ConfigurationDetail> {
   const { data } = await getAuthenticatedHttpClient().get(getReusableConfigurationUrl(configId));
-  if (!isConfigurationDetail(data)) {
+  // The drawer reads `privacy` directly, so a payload without it cannot be rendered.
+  if (!isRecord(data) || !isRecord(data.privacy)) {
     throw new MalformedResponseError('Unexpected reusable configuration detail response');
   }
   return camelCaseObject(data);
