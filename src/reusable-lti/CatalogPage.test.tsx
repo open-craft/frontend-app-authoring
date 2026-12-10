@@ -262,29 +262,61 @@ it('shows empty states, addresses a server-rejected course key, and clears filte
   expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
 });
 
-it('discards a search still waiting in the debounce when another filter is cleared', async () => {
-  axiosMock.onGet(url()).reply(config => [200, config.params.search ? page : empty]);
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: /Creation context: All contexts/ }));
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Course' }));
-  expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
-  const requestsBeforeTyping = axiosMock.history.get.length;
-  await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
-  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveFocus();
-  expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
-  await act(async () => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-  });
-  expect(axiosMock.history.get).toHaveLength(requestsBeforeTyping);
-  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
-  expect(screen.queryByText('Shared tool')).not.toBeInTheDocument();
+it('applies a search still waiting in the debounce to page one, and discards one another control clears', async () => {
+  jest.useFakeTimers();
+  try {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const apps = Array.from({ length: 20 }, (_, index) => ({
+      ...row,
+      config_id: `app-${index}`,
+      name: `App ${index}`,
+    }));
+    const requests = () => axiosMock.history.get.filter(request => request.url === url());
+    axiosMock.onGet(url()).reply(config => [
+      200,
+      config.params.search
+        ? { count: 0, next: null, previous: null, results: [] }
+        : { count: 21, next: 'next', previous: null, results: apps },
+    ]);
+    render(
+      <AdminWrapper>
+        <CatalogPage />
+      </AdminWrapper>,
+    );
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(21);
+    const heading = screen.getByRole('heading', { name: 'App results' });
+
+    // The pager on screen belongs to the applied search, not to the text still waiting in the debounce.
+    await user.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'matching');
+    await user.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1].params).toMatchObject({ search: 'matching', page: 1 });
+    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('matching');
+    expect(heading).toHaveFocus();
+    expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Configuration pages' })).not.toBeInTheDocument();
+
+    // Clear filters drops a search that is still waiting in the debounce: no request, no draft, focus back.
+    await user.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'x');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveFocus();
+    const unfiltered = await screen.findByRole('table');
+    expect(within(unfiltered).getAllByRole('row')).toHaveLength(21);
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(requests()).toHaveLength(2);
+    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
+    expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('keeps duplicate and unnamed rows addressable in both views instead of rejecting the page', async () => {
