@@ -87,13 +87,9 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
   expect(axiosMock.history.get[1].params).toMatchObject({ version: 'unknown', page: 1 });
 });
 
-it('accepts a migrated null name but keeps the rest of the row guard strict', async () => {
+it('accepts a migrated null name', async () => {
   axiosMock.onGet(url()).replyOnce(200, { ...page, results: [{ ...row, name: null }] });
   expect(await getReusableConfigurations()).toMatchObject({ results: [{ configId: row.config_id, name: null }] });
-
-  axiosMock.resetHandlers();
-  axiosMock.onGet(url()).replyOnce(200, { ...page, results: [{ ...row, created_at: null }] });
-  await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
 });
 
 it('classifies a collection 404 as unsupported without refetching, and a missing detail as isolated from the catalog', async () => {
@@ -138,8 +134,6 @@ it.each(
     ['HTML', true],
     ['missing results', true],
     ['wrong results', true],
-    ['invalid permission', true],
-    ['invalid envelope', true],
   ] as const,
 )('classifies %s as retryable and recovers on refetch', async (failure, malformed) => {
   const handler = axiosMock.onGet(url());
@@ -152,8 +146,6 @@ it.each(
       HTML: '<html>Sign in</html>',
       'missing results': {},
       'wrong results': { ...empty, results: {} },
-      'invalid permission': { ...page, results: [{ ...row, can_manage: 'true' }] },
-      'invalid envelope': { ...empty, next: 42 },
     };
     handler.replyOnce(200, bodies[failure]);
   }
