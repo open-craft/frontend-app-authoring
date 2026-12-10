@@ -644,6 +644,62 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
   ).toHaveLength(2);
 });
 
+it('keeps the filtered view and its draft when the unfiltered list is refused in the background', async () => {
+  let refuseUnfiltered = false;
+  const filtered = { ...page, results: [{ ...row, name: 'Filtered shared tool' }] };
+  const unfilteredRequests = () =>
+    axiosMock.history.get.filter(request => request.url === url() && !request.params?.search);
+  axiosMock.onGet(url()).reply(config => {
+    if (config.params.search === 'shared') {
+      return [200, filtered];
+    }
+    return refuseUnfiltered ? [401] : [200, page];
+  });
+  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('table');
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
+  await screen.findByText('Filtered shared tool');
+  await openDetails('Filtered shared tool');
+  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
+  await within(drawer).findByText('Saved · Not yet available for launches');
+
+  // A background refresh only re-requests the list on screen, so the unfiltered refusal is not seen.
+  refuseUnfiltered = true;
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
+  });
+  expect(unfilteredRequests()).toHaveLength(1);
+  expect(screen.getByRole('dialog', { name: 'Configuration details' })).toBeInTheDocument();
+  expect(within(drawer).getByText('Saved · Not yet available for launches')).toBeInTheDocument();
+  // The page behind the modal is out of the accessibility tree, not unmounted, so its row is read by text.
+  expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
+  expect(screen.queryByText('You do not have access to reusable LTI configurations.')).not.toBeInTheDocument();
+
+  // Closing the drawer hands the page back with its filtered rows and its search draft intact.
+  await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(await screen.findByRole('table')).toBeInTheDocument();
+  expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('shared');
+  expect(screen.getByRole('status')).toHaveTextContent('Showing 1–1 of 1');
+
+  // Returning to the unfiltered list reports the refusal once, drops its stale rows, and keeps the controls.
+  await userEvent.clear(screen.getByRole('searchbox', { name: 'Search by name' }));
+  expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
+  expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
+  expect(unfilteredRequests()).toHaveLength(2);
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByText('Shared tool')).not.toBeInTheDocument();
+  expect(screen.queryByText('Filtered shared tool')).not.toBeInTheDocument();
+  expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+});
+
 it('offers retry, not a permission problem, after a cancelled sign-in for a Studio 401', async () => {
   const removeInterceptor = startStudioSignIn();
   try {
