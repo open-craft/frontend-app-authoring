@@ -12,33 +12,37 @@ import { useCatalogNavigation } from './useCatalogNavigation';
 import messages from './messages';
 
 export default function CatalogPage() {
-  const catalog = useReusableCatalog();
-  const failure = catalog.isError ? catalogFailure(catalog.error) : undefined;
-  const retry = () => {
-    void catalog.refetch();
-  };
-  const refused = failure?.state === 'unauthorized' || failure?.state === 'unsupported';
-  if (catalog.data && !refused) {
-    return <CatalogBrowser />;
-  }
-  return (
-    <CatalogStatus
-      failure={failure}
-      isPending={catalog.isPending}
-      isFetching={catalog.isFetching}
-      retry={retry}
-    />
-  );
-}
-
-function CatalogBrowser() {
   const intl = useIntl();
   const navigation = useCatalogNavigation();
   const [view, setView] = useState<CatalogView>('list');
   const [selectedId, setSelectedId] = useState<string>();
+  // A latch: the controls appear with the first page and then stay mounted, which is what preserves
+  // the search, filters, page and open detail through a refresh, including a refused one.
+  const [hasLoadedCatalog, setHasLoadedCatalog] = useState(false);
+  // The only catalog request follows the query on screen, so a background refresh of a list the
+  // user has navigated away from can neither answer for this view nor unmount it.
   const catalog = useReusableCatalog(navigation.query);
   const failure = catalog.isError ? catalogFailure(catalog.error, navigation.query) : undefined;
-  // A retryable failure keeps showing the results already loaded.
+  const retry = () => {
+    void catalog.refetch();
+  };
+  if (catalog.data && !hasLoadedCatalog) {
+    setHasLoadedCatalog(true);
+  }
+  // Before the first page there is nothing to control, so a slow or denied direct visit shows the
+  // status alone instead of an empty toolbar.
+  if (!hasLoadedCatalog) {
+    return (
+      <CatalogStatus
+        failure={failure}
+        isPending={catalog.isPending}
+        isFetching={catalog.isFetching}
+        retry={retry}
+      />
+    );
+  }
+
+  // A retryable failure keeps showing the results already loaded; a refusal or rejected query hides them.
   const resultsShown = !failure || failure.state === 'unavailable';
   const page = resultsShown ? catalog.data : undefined;
   const hasActiveFilters = Boolean(
@@ -50,10 +54,6 @@ function CatalogBrowser() {
 
   const selectPage = (number: number) => {
     navigation.selectPage(number, page?.count);
-  };
-
-  const retry = () => {
-    void catalog.refetch();
   };
 
   return (
