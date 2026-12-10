@@ -35,14 +35,32 @@ export function catalogParameters(query: CatalogQuery = {}) {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const CONTEXT_KINDS = new Set<unknown>(['course', 'organization', 'site']);
+
+/**
+ * Only checks the few raw fields the catalog and drawer cannot degrade: the id addresses the
+ * detail request, a present name is trimmed, and the context kind selects its label and icon.
+ */
+const hasRenderableCatalogFields = (value: unknown) =>
+  isRecord(value)
+  && typeof value.config_id === 'string'
+  && (value.name == null || typeof value.name === 'string')
+  && (value.context == null || (isRecord(value.context) && CONTEXT_KINDS.has(value.context.type)));
+
 export class MalformedResponseError extends Error {}
 
 export async function getReusableConfigurations(query: CatalogQuery = {}): Promise<CatalogPage> {
   const { data } = await getAuthenticatedHttpClient().get(getReusableConfigurationsUrl(), {
     params: catalogParameters(query),
   });
-  // A CMS 200 can still be HTML (e.g. a sign-in page) or lack the results the page needs.
-  if (!isRecord(data) || typeof data.count !== 'number' || !Array.isArray(data.results)) {
+  // A CMS 200 can still be HTML (e.g. a sign-in page), lack the results the page needs, or
+  // carry a row the table cannot render.
+  if (
+    !isRecord(data)
+    || typeof data.count !== 'number'
+    || !Array.isArray(data.results)
+    || !data.results.every(hasRenderableCatalogFields)
+  ) {
     throw new MalformedResponseError('Unexpected reusable configuration catalog response');
   }
   return camelCaseObject(data) as CatalogPage;
@@ -50,8 +68,9 @@ export async function getReusableConfigurations(query: CatalogQuery = {}): Promi
 
 export async function getReusableConfiguration(configId: string): Promise<ConfigurationDetail> {
   const { data } = await getAuthenticatedHttpClient().get(getReusableConfigurationUrl(configId));
-  // The drawer reads `privacy` directly, so a payload without it cannot be rendered.
-  if (!isRecord(data) || !isRecord(data.privacy)) {
+  // The drawer reads `privacy` directly and shares the catalog fields, so a payload missing
+  // either cannot be rendered.
+  if (!isRecord(data) || !isRecord(data.privacy) || !hasRenderableCatalogFields(data)) {
     throw new MalformedResponseError('Unexpected reusable configuration detail response');
   }
   return camelCaseObject(data);
