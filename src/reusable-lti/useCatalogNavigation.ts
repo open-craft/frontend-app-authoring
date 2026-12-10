@@ -101,8 +101,17 @@ export const useCatalogNavigation = () => {
     setState(previous => withAppliedFilters(previous, patch));
   };
 
+  /** Text typed but not applied yet by the debounce; the pager on screen still belongs to the previous search. */
+  const hasPendingSearch = state.searchDraft.trim() !== (state.query.search ?? '');
+
   const selectPage = (page: number, count?: number) => {
     resultsHeadingRef.current?.focus();
+    if (hasPendingSearch) {
+      // The page number and count belong to the old query, so apply the pending search to page one instead.
+      debouncedSearch.cancel();
+      commitSearch(state.searchDraft);
+      return;
+    }
     setState(previous => withSelectedPage(previous, page, count));
   };
 
