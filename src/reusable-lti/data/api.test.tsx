@@ -92,6 +92,30 @@ it('accepts a migrated null name', async () => {
   expect(await getReusableConfigurations()).toMatchObject({ results: [{ configId: row.config_id, name: null }] });
 });
 
+it.each([
+  ['a bare object row', [{}]],
+  ['a non-object row', ['not a row']],
+  ['a non-string id', [{ ...row, config_id: 42 }]],
+  ['a non-string name', [{ ...row, name: 42 }]],
+  ['an unknown context kind', [{ ...row, context: { type: 'school' } }]],
+])('rejects catalog rows that cannot be rendered: %s', async (_label, results) => {
+  axiosMock.onGet(url()).replyOnce(200, { ...page, results });
+  await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
+});
+
+it.each([
+  ['a missing id', { ...detail, config_id: undefined }],
+  ['an unknown context kind', { ...detail, context: { type: 'school' } }],
+])('rejects detail payloads that cannot be rendered: %s', async (_label, body) => {
+  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).replyOnce(200, body);
+  await expect(getReusableConfiguration(row.config_id)).rejects.toBeInstanceOf(MalformedResponseError);
+});
+
+it('keeps a migrated null name and unconfigured context in detail', async () => {
+  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).replyOnce(200, { ...detail, name: null, context: null });
+  await expect(getReusableConfiguration(row.config_id)).resolves.toMatchObject({ name: null, context: null });
+});
+
 it('classifies a collection 404 as unsupported without refetching, and a missing detail as isolated from the catalog', async () => {
   axiosMock.onGet(url()).reply(404);
   const wrapper = makeQueryClientWrapper(queryClient);
