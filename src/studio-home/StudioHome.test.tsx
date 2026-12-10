@@ -11,6 +11,7 @@ import {
   within,
 } from '@src/testUtils';
 import { COURSE_CREATOR_STATES } from '../constants';
+import { getReusableConfigurationsUrl } from '@src/reusable-lti/data/api';
 import studioHomeMock from './__mocks__/studioHomeMock';
 import { generateGetStudioCoursesApiResponseV2 } from './factories/mockApiResponses';
 import { getStudioHomeApiUrl, getStudioHomeCoursesV2ApiUrl } from './data/api';
@@ -352,6 +353,52 @@ describe('<StudioHome />', () => {
       renderComponent();
       expect(await screen.findByText('Looking for help with Studio?')).toBeInTheDocument();
       expect(screen.getByText('LMS')).toHaveAttribute('href', process.env.LMS_BASE_URL);
+    });
+
+    describe('LTI Apps entry', () => {
+      const availableCatalog = { count: 0, next: null, previous: null, results: [] };
+
+      afterEach(() => {
+        setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'false' });
+      });
+
+      it('appears alongside the create actions when the flag is on', async () => {
+        setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
+        axiosMock.onGet(getReusableConfigurationsUrl()).reply(200, availableCatalog);
+        mockStudioHomeData({ courseCreatorStatus: COURSE_CREATOR_STATES.granted });
+
+        renderComponent();
+        const header = await getHeaderElement();
+        expect(await within(header).findByRole('link', { name: 'LTI Apps' })).toHaveAttribute(
+          'href',
+          '/lti/configurations',
+        );
+        expect(within(header).getByRole('button', { name: 'New course' })).toBeInTheDocument();
+        expect(within(header).getByRole('link', { name: 'New library' })).toBeInTheDocument();
+      });
+
+      it('is not gated by the create-course or create-library permissions', async () => {
+        setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
+        axiosMock.onGet(getReusableConfigurationsUrl()).reply(200, availableCatalog);
+        mockStudioHomeData({
+          courseCreatorStatus: COURSE_CREATOR_STATES.pending,
+          librariesV2Enabled: false,
+        });
+
+        renderComponent();
+        const header = await getHeaderElement();
+        expect(await within(header).findByRole('link', { name: 'LTI Apps' })).toBeInTheDocument();
+        expect(within(header).queryByRole('button', { name: 'New course' })).not.toBeInTheDocument();
+        expect(within(header).queryByRole('link', { name: 'New library' })).not.toBeInTheDocument();
+      });
+
+      it('is absent and makes no catalog request when the flag is off', () => {
+        setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'false' });
+
+        renderComponent();
+        expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
+        expect(axiosMock.history.get.filter(request => request.url === getReusableConfigurationsUrl())).toHaveLength(0);
+      });
     });
   });
 });

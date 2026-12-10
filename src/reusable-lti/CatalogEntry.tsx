@@ -16,7 +16,7 @@ function AvailableEntry() {
     }
     return (
       <div>
-        <Button disabled>{intl.formatMessage(messages.entryUnavailable)}</Button>
+        <Button disabled variant="outline-primary" size="sm">{intl.formatMessage(messages.entryUnavailable)}</Button>
         <Button
           variant="link"
           disabled={availability.isFetching}
@@ -32,10 +32,14 @@ function AvailableEntry() {
   if (!availability.isSuccess) {
     return null;
   }
-  return <Link to={REUSABLE_LTI_PATH}>{intl.formatMessage(messages.title)}</Link>;
+  return (
+    <Button as={Link} to={REUSABLE_LTI_PATH} variant="outline-primary" size="sm">
+      {intl.formatMessage(messages.title)}
+    </Button>
+  );
 }
 
-/** For an approved host entry slot; intentionally not mounted into Studio navigation here. */
+/** Entry in the Studio home action row; hidden unless the flag and catalog availability allow it. */
 export default function CatalogEntry() {
   return getConfig().ENABLE_REUSABLE_LTI_CONFIGURATIONS === 'true' ? <AvailableEntry /> : null;
 }
