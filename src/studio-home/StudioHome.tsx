@@ -29,6 +29,7 @@ import CreateNewCourseForm from './create-new-course-form';
 import messages from './messages';
 import { useStudioHome } from './hooks';
 import AlertMessage from '../generic/alert-message';
+import { CatalogEntry } from '../reusable-lti';
 
 const StudioHome = () => {
   const intl = useIntl();
@@ -132,6 +133,8 @@ const StudioHome = () => {
         </Button>,
       );
     }
+
+    headerButtons.push(<CatalogEntry />);
 
     return headerButtons;
   }, [
