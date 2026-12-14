@@ -5,10 +5,10 @@ import { applyTinyMceConfigTransforms } from '../../../plugin-slots/TinyMceConfi
 const mapToolbars = toolbars => toolbars.map(toolbar => toolbar.join(' ')).join(' | ');
 
 /**
- * Turn the array-based config (the shape plugins on the TinyMCE config slot work with)
+ * Turn the array-based config (the shape plugins on the TinyMCE config work with)
  * into the strings TinyMCE expects.
  */
-const serialize = (cfg) => StrictDict({
+const configSerializer = (cfg) => StrictDict({
   plugins: cfg.plugins.join(' '),
   menubar: false,
   toolbar: cfg.toolbar ? mapToolbars(cfg.toolbar) : false,
@@ -122,10 +122,9 @@ const pluginConfig = ({ placeholder, editorType, enableImageUpload }) => {
     formats: {},
   };
 
-  // Let plugins registered on the TinyMCE config slot modify the config.
   const transformed = applyTinyMceConfigTransforms(raw, { editorType, enableImageUpload, placeholder });
 
-  return serialize(transformed);
+  return configSerializer(transformed);
 };
 
 export default pluginConfig;

@@ -45,28 +45,6 @@ const getSlotPlugins = (): any[] => {
   return Array.isArray(slot?.plugins) ? slot.plugins : [];
 };
 
-const copyToolbar = <T extends Toolbar | false>(toolbar: T): T => (
-  (toolbar ? toolbar.map((group) => [...group]) : toolbar) as T
-);
-
-/**
- * Copy every part a plugin may change in place, so a plugin that fails half-way
- * cannot leave a partly modified config behind. structuredClone cannot be used
- * because `setup` holds functions.
- */
-const copyConfig = (cfg: TinyMcePluginConfig): TinyMcePluginConfig => ({
-  ...cfg,
-  plugins: [...cfg.plugins],
-  toolbar: copyToolbar(cfg.toolbar),
-  imageToolbar: copyToolbar(cfg.imageToolbar),
-  quickbarsInsertToolbar: copyToolbar(cfg.quickbarsInsertToolbar),
-  quickbarsSelectionToolbar: copyToolbar(cfg.quickbarsSelectionToolbar),
-  config: { ...cfg.config },
-  setup: [...cfg.setup],
-  contentStyle: [...cfg.contentStyle],
-  formats: { ...cfg.formats },
-});
-
 const isToolbar = (toolbar: unknown, allowFalse: boolean) => (
   (allowFalse && toolbar === false) || Array.isArray(toolbar)
 );
@@ -91,8 +69,8 @@ const isSupportedPlugin = (plugin: any): boolean => (
 );
 
 /**
- * Run one plugin on a copy of the config. Returns the plugin's config, or the
- * config it was given when the plugin is unsupported, throws, or returns an invalid config.
+ * Run one plugin. Returns the plugin's config, or the config it was given when the
+ * plugin is unsupported, throws, or returns an invalid config.
  */
 const applyPlugin = (
   plugin: any,
@@ -109,7 +87,7 @@ const applyPlugin = (
   }
   const widget: TinyMceConfigWidget = {
     id: TINYMCE_CONFIG_WIDGET_ID,
-    content: { config: copyConfig(cfg), ctx },
+    content: { config: cfg, ctx },
   };
   try {
     const next = plugin.fn(widget)?.content?.config;

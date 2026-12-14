@@ -46,10 +46,10 @@ Notes:
 - Add to `setup`, `contentStyle` and `formats`. Setting `config.setup`,
   `config.content_style` or `config.formats` has no effect: they are overwritten.
 - The core `label` format cannot be overridden.
-- Changing values in place and returning the widget, or returning a new object, both work:
-  each plugin gets its own copy of the config.
+- Changing values in place and returning the widget, or returning a new object, both work.
 - A plugin that throws, or returns an invalid config, is skipped and the error is logged.
-  The editor still loads with the config from before that plugin.
+  The editor still loads with the config from before that plugin, except for anything the
+  plugin had already changed in place before it threw.
 - Keep `contentStyle` rules low-specificity (for example `:where(.my-class)`), so the theme
   stylesheets win when "Apply theme styles" is on.
 - TinyMCE only reads its configuration when the editor is first created.
