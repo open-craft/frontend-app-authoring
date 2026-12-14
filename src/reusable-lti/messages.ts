@@ -48,23 +48,33 @@ export default defineMessages({
   },
   search: {
     id: 'reusable-lti.search',
-    defaultMessage: 'Search by name',
-    description: 'Label for the server-side name-only catalog search.',
+    defaultMessage: 'Search apps',
+    description: 'Accessible label for the server-side name-only catalog search.',
   },
   searchPlaceholder: {
     id: 'reusable-lti.searchPlaceholder',
-    defaultMessage: 'Search',
+    defaultMessage: 'Search apps',
     description: 'Placeholder for the name-only catalog search input.',
   },
-  contextType: {
-    id: 'reusable-lti.contextType',
-    defaultMessage: 'Creation context',
-    description: 'Label for filtering by configuration creation context.',
+  filterApps: {
+    id: 'reusable-lti.filterApps',
+    defaultMessage: 'Filter apps',
+    description: 'Accessible label for the app level filter.',
   },
-  allContexts: {
-    id: 'reusable-lti.allContexts',
-    defaultMessage: 'All contexts',
-    description: 'Unfiltered creation context option.',
+  allApps: {
+    id: 'reusable-lti.allApps',
+    defaultMessage: 'All Apps',
+    description: 'Unfiltered app level option; includes site-scoped apps.',
+  },
+  courseLevel: {
+    id: 'reusable-lti.courseLevel',
+    defaultMessage: 'Course Level',
+    description: 'Filter apps created at course level.',
+  },
+  orgLevel: {
+    id: 'reusable-lti.orgLevel',
+    defaultMessage: 'Org Level',
+    description: 'Filter apps created at organization level.',
   },
   course: {
     id: 'reusable-lti.course',
@@ -81,21 +91,6 @@ export default defineMessages({
     defaultMessage: 'Site',
     description: 'A site-scoped reusable configuration.',
   },
-  courseKey: {
-    id: 'reusable-lti.courseKey',
-    defaultMessage: 'Applicable course key',
-    description: 'Filter by course applicability, not ownership.',
-  },
-  courseKeyHelp: {
-    id: 'reusable-lti.courseKeyHelp',
-    defaultMessage: 'Includes configurations applicable to this course, not only configurations owned by it.',
-    description: 'Help for the course applicability filter.',
-  },
-  courseKeyPlaceholder: {
-    id: 'reusable-lti.courseKeyPlaceholder',
-    defaultMessage: 'course-v1:…',
-    description: 'Placeholder for the course applicability filter.',
-  },
   ordering: {
     id: 'reusable-lti.ordering',
     defaultMessage: 'Sort by',
@@ -103,7 +98,7 @@ export default defineMessages({
   },
   recent: {
     id: 'reusable-lti.recent',
-    defaultMessage: 'Recently added',
+    defaultMessage: 'Recently Added',
     description: 'Sort configurations by newest creation date.',
   },
   name: {
@@ -148,8 +143,8 @@ export default defineMessages({
   },
   showingCount: {
     id: 'reusable-lti.showingCount',
-    defaultMessage: 'Showing {first}–{last} of {count}',
-    description: 'Range of apps on the current catalog page and the total matching count.',
+    defaultMessage: 'Showing {shown} of {count}',
+    description: 'Apps visible on the current catalog page and the total matching count.',
   },
   list: {
     id: 'reusable-lti.list',

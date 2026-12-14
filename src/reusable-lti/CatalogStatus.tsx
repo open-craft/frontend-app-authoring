@@ -13,7 +13,7 @@ export default function CatalogStatus({ failure, isPending, isFetching, retry }:
   if (isPending) {
     return <Spinner animation="border" screenReaderText={intl.formatMessage(messages.loading)} />;
   }
-  if (!failure || failure.state === 'validation' || failure.state === 'invalidPage') {
+  if (!failure || failure.state === 'invalidPage') {
     return null;
   }
   return (

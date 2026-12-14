@@ -4,11 +4,10 @@ import { CatalogQuery } from './data/types';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
-type FilterFields = Pick<CatalogQuery, 'search' | 'contextType' | 'courseKey' | 'ordering'>;
+type FilterFields = Pick<CatalogQuery, 'search' | 'contextType' | 'ordering'>;
 
 type CatalogNavigationState = {
   searchDraft: string;
-  courseKeyDraft: string;
   query: CatalogQuery;
   count?: number;
 };
@@ -18,16 +17,15 @@ export type CatalogFilterControls = {
   onSearchChange: (value: string) => void;
   onSearchSubmit: (value: string) => void;
   onSearchClear: () => void;
-  courseKey: string;
-  onCourseKeyChange: (value: string) => void;
-  onCourseKeyCommit: () => void;
   searchFieldRef: RefObject<HTMLDivElement>;
 };
 
+/** The list frame opens on Recently Added; availability probes share this query so the catalog is fetched once. */
+export const DEFAULT_CATALOG_QUERY: CatalogQuery = { ordering: 'recent' };
+
 const INITIAL_STATE: CatalogNavigationState = {
   searchDraft: '',
-  courseKeyDraft: '',
-  query: {},
+  query: DEFAULT_CATALOG_QUERY,
 };
 
 const withAppliedFilters = (state: CatalogNavigationState, patch: Partial<FilterFields>): CatalogNavigationState => ({
@@ -41,13 +39,6 @@ const withAppliedSearch = (state: CatalogNavigationState, value: string): Catalo
   return search === (state.query.search ?? '')
     ? state
     : withAppliedFilters(state, { search: search || undefined });
-};
-
-const withAppliedCourseKey = (state: CatalogNavigationState, value: string): CatalogNavigationState => {
-  const courseKey = value.trim();
-  return courseKey === (state.query.courseKey ?? '')
-    ? state
-    : withAppliedFilters(state, { courseKey: courseKey || undefined });
 };
 
 const withSelectedPage = (state: CatalogNavigationState, page: number, count?: number): CatalogNavigationState => ({
@@ -87,16 +78,6 @@ export const useCatalogNavigation = () => {
     commitSearch('');
   };
 
-  const changeCourseKey = (value: string) => {
-    setState(previous => (
-      previous.courseKeyDraft === value ? previous : { ...previous, courseKeyDraft: value }
-    ));
-  };
-
-  const commitCourseKey = () => {
-    setState(previous => withAppliedCourseKey(previous, previous.courseKeyDraft));
-  };
-
   const changeFilters = (patch: Partial<FilterFields>) => {
     setState(previous => withAppliedFilters(previous, patch));
   };
@@ -126,9 +107,6 @@ export const useCatalogNavigation = () => {
     onSearchChange: changeSearch,
     onSearchSubmit: submitSearch,
     onSearchClear: clearSearch,
-    courseKey: state.courseKeyDraft,
-    onCourseKeyChange: changeCourseKey,
-    onCourseKeyCommit: commitCourseKey,
     searchFieldRef,
   };
 

@@ -1,8 +1,7 @@
-import { ChangeEvent, ComponentType, KeyboardEvent } from 'react';
-import { Dropdown, Form, Icon, IconButton, SearchField } from '@openedx/paragon';
+import { ComponentType } from 'react';
+import { Dropdown, Icon, IconButton, SearchField } from '@openedx/paragon';
 import { FilterList, GridView, ListView } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
-import { CATALOG_PAGE_SIZE } from './data/api';
 import { CatalogPage, CatalogQuery, CatalogView } from './data/types';
 import { CatalogFilterControls } from './useCatalogNavigation';
 import messages from './messages';
@@ -58,7 +57,6 @@ interface CatalogFiltersProps {
   view: CatalogView;
   onViewChange: (view: CatalogView) => void;
   page?: CatalogPage;
-  courseKeyError?: string;
 }
 
 const CatalogFilters = ({
@@ -68,26 +66,23 @@ const CatalogFilters = ({
   view,
   onViewChange,
   page,
-  courseKeyError,
 }: CatalogFiltersProps) => {
   const intl = useIntl();
 
+  // Figma's level filter maps to the three backed context types; site remains reachable through All Apps.
   const contextOptions: FilterOption[] = [
-    { value: '', label: intl.formatMessage(messages.allContexts) },
-    { value: 'course', label: intl.formatMessage(messages.course) },
-    { value: 'organization', label: intl.formatMessage(messages.organization) },
-    { value: 'site', label: intl.formatMessage(messages.site) },
+    { value: '', label: intl.formatMessage(messages.allApps) },
+    { value: 'course', label: intl.formatMessage(messages.courseLevel) },
+    { value: 'organization', label: intl.formatMessage(messages.orgLevel) },
   ];
   const sortOptions: FilterOption[] = [
-    { value: 'name', label: intl.formatMessage(messages.nameAsc) },
     { value: 'recent', label: intl.formatMessage(messages.recent) },
+    { value: 'name', label: intl.formatMessage(messages.nameAsc) },
     { value: 'updated', label: intl.formatMessage(messages.updated) },
   ];
   const contextValue = query.contextType ?? '';
-  const sortValue = query.ordering ?? 'name';
+  const sortValue = query.ordering ?? 'recent';
   const shown = page?.results.length ?? 0;
-  const first = shown ? ((query.page ?? 1) - 1) * CATALOG_PAGE_SIZE + 1 : 0;
-  const last = shown ? first + shown - 1 : 0;
 
   return (
     <>
@@ -106,7 +101,7 @@ const CatalogFilters = ({
           </div>
           <FilterDropdown
             id="lti-context-filter"
-            label={intl.formatMessage(messages.contextType)}
+            label={intl.formatMessage(messages.filterApps)}
             selected={contextValue}
             options={contextOptions}
             icon={FilterList}
@@ -116,7 +111,7 @@ const CatalogFilters = ({
         <div className="d-flex flex-wrap align-items-center justify-content-end ml-auto" style={{ gap: '0.5rem' }}>
           {!!page?.count && (
             <span className="text-muted small" role="status">
-              {intl.formatMessage(messages.showingCount, { first, last, count: page.count })}
+              {intl.formatMessage(messages.showingCount, { shown, count: page.count })}
             </span>
           )}
           <FilterDropdown
@@ -143,35 +138,6 @@ const CatalogFilters = ({
           />
         </div>
       </div>
-      <Form.Group
-        controlId="lti-course-key"
-        className="mb-3"
-        isInvalid={!!courseKeyError}
-        style={{ maxWidth: '24rem' }}
-      >
-        <Form.Label className="small">{intl.formatMessage(messages.courseKey)}</Form.Label>
-        <Form.Control
-          value={controls.courseKey}
-          placeholder={intl.formatMessage(messages.courseKeyPlaceholder)}
-          aria-invalid={!!courseKeyError}
-          aria-describedby={courseKeyError ? 'lti-course-error' : 'lti-course-help'}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => controls.onCourseKeyChange(event.target.value)}
-          onBlur={controls.onCourseKeyCommit}
-          onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              controls.onCourseKeyCommit();
-            }
-          }}
-        />
-        {courseKeyError
-          ? (
-            <Form.Control.Feedback id="lti-course-error" type="invalid" role="alert">
-              {courseKeyError}
-            </Form.Control.Feedback>
-          )
-          : <Form.Text id="lti-course-help" className="small">{intl.formatMessage(messages.courseKeyHelp)}</Form.Text>}
-      </Form.Group>
     </>
   );
 };

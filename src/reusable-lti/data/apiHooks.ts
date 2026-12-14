@@ -26,15 +26,6 @@ export function catalogFailure(error: unknown, query: CatalogQuery = {}): Catalo
     if (error.response?.status === 404) {
       return { state: (query.page ?? 1) > 1 ? 'invalidPage' : 'unsupported' };
     }
-    if (error.response?.status === 400) {
-      const fieldError = error.response.data?.course_key;
-      const text = Array.isArray(fieldError)
-        ? fieldError.filter((item): item is string => typeof item === 'string').join(' ')
-        : fieldError;
-      if (typeof text === 'string') {
-        return { state: 'validation', courseKeyError: text };
-      }
-    }
   }
   return { state: 'unavailable' };
 }

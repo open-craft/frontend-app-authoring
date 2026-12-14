@@ -3,13 +3,14 @@ import { useIntl } from '@edx/frontend-platform/i18n';
 import { Button } from '@openedx/paragon';
 import { Link } from 'react-router-dom';
 import { catalogFailure, useReusableCatalog } from './data/apiHooks';
+import { DEFAULT_CATALOG_QUERY } from './useCatalogNavigation';
 import messages from './messages';
 
 export const REUSABLE_LTI_PATH = '/lti/configurations';
 
 function AvailableEntry() {
   const intl = useIntl();
-  const availability = useReusableCatalog();
+  const availability = useReusableCatalog(DEFAULT_CATALOG_QUERY);
   if (availability.isError) {
     if (catalogFailure(availability.error).state !== 'unavailable') {
       return null;

@@ -105,6 +105,7 @@ export interface CatalogQuery {
   search?: string;
   contextType?: ConfigurationContext['type'];
   version?: string;
+  /** Server-side applicability filter; the catalog page no longer exposes a control for it. */
   courseKey?: string;
   ordering?: 'recent' | 'name' | 'updated';
   page?: number;
@@ -123,5 +124,4 @@ export type CatalogFailure =
   | { state: 'unsupported'; }
   | { state: 'unauthorized'; }
   | { state: 'invalidPage'; }
-  | { state: 'validation'; courseKeyError: string; }
   | { state: 'unavailable'; };

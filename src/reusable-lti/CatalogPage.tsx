@@ -43,9 +43,7 @@ export default function CatalogPage() {
   // A retryable failure keeps showing the results already loaded; a refusal or rejected query hides them.
   const resultsShown = !failure || failure.state === 'unavailable';
   const page = resultsShown ? catalog.data : undefined;
-  const hasActiveFilters = Boolean(
-    navigation.query.search || navigation.query.contextType || navigation.query.courseKey,
-  );
+  const hasActiveFilters = Boolean(navigation.query.search || navigation.query.contextType);
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
   const pageCount = Math.ceil((page?.count ?? navigation.count ?? 0) / CATALOG_PAGE_SIZE);
   const showPager = pageCount > 1 && resultsShown;
@@ -63,7 +61,6 @@ export default function CatalogPage() {
         view={view}
         onViewChange={setView}
         page={page}
-        courseKeyError={failure?.state === 'validation' ? failure.courseKeyError : undefined}
       />
       <h2 ref={navigation.resultsHeadingRef} tabIndex={-1} className="h4 mb-3">
         {intl.formatMessage(messages.resultsHeading)}
