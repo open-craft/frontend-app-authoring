@@ -1,5 +1,6 @@
 import 'CourseAuthoring/editors/setupEditorTest';
 import { getConfig } from '@edx/frontend-platform';
+import { logError } from '@edx/frontend-platform/logging';
 import { MockUseState } from '../../testUtils';
 
 import * as tinyMCE from '../../data/constants/tinyMCE';
@@ -18,6 +19,11 @@ jest.mock('react', () => ({
   useRef: jest.fn(val => ({ current: val })),
   useEffect: jest.fn(),
   useCallback: (cb, prereqs) => ({ cb, prereqs }),
+}));
+
+jest.mock('@edx/frontend-platform/logging', () => ({
+  ...jest.requireActual('@edx/frontend-platform/logging'),
+  logError: jest.fn(),
 }));
 
 const state = new MockUseState(module);
@@ -731,6 +737,120 @@ describe('TinyMceEditor hooks', () => {
       expect(config.init.content_style).toContain(tinyMCEStyles);
       config.onInit(null, editor);
       expect(editorDocument.head.querySelectorAll('link[data-mfe-theme]').length).toBe(0);
+    });
+  });
+
+  describe('TinyMCE config slot plugins', () => {
+    describe('withPluginContentStyles', () => {
+      it('returns the core styles unchanged when no plugin added any', () => {
+        expect(module.withPluginContentStyles('core')).toBe('core');
+        expect(module.withPluginContentStyles('core', [])).toBe('core');
+      });
+
+      it('appends plugin styles after the core styles, in order', () => {
+        expect(module.withPluginContentStyles('core', ['.a{}', '.b{}'])).toBe('core\n.a{}\n.b{}');
+      });
+    });
+
+    describe('withPluginSetups', () => {
+      it('returns the core setup unchanged when no plugin added any', () => {
+        const coreSetup = jest.fn();
+        expect(module.withPluginSetups(coreSetup)).toBe(coreSetup);
+        expect(module.withPluginSetups(coreSetup, [])).toBe(coreSetup);
+      });
+
+      it('runs the core setup first, then each plugin setup in order', () => {
+        const calls = [];
+        const coreSetup = jest.fn(() => calls.push('core'));
+        const setupA = jest.fn(() => calls.push('a'));
+        const setupB = jest.fn(() => calls.push('b'));
+        const editor = { id: 'editor' };
+        module.withPluginSetups(coreSetup, [setupA, setupB])(editor);
+        expect(calls).toEqual(['core', 'a', 'b']);
+        [coreSetup, setupA, setupB].forEach((setup) => expect(setup).toHaveBeenCalledWith(editor));
+      });
+
+      it('keeps running plugin setups after one throws', () => {
+        const coreSetup = jest.fn();
+        const error = new Error('boom');
+        const failing = jest.fn(() => { throw error; });
+        const after = jest.fn();
+        module.withPluginSetups(coreSetup, [failing, after])({});
+        expect(failing).toHaveBeenCalled();
+        expect(after).toHaveBeenCalled();
+        expect(logError).toHaveBeenCalledWith(error);
+      });
+    });
+
+    describe('editorConfig', () => {
+      const pluginSetup = jest.fn();
+      const pluginCss = ':where(.text-callout){color:#fff}';
+      const editorProps = {
+        editorContentHtml: null,
+        editorType: 'text',
+        setEditorRef: jest.fn(),
+        images: { current: [] },
+        initializeEditor: jest.fn(),
+        openImgModal: jest.fn(),
+        openSourceCodeModal: jest.fn(),
+        updateContent: jest.fn(),
+        content: '',
+      };
+
+      beforeEach(() => {
+        getConfig().pluginSlots = {
+          'org.openedx.frontend.authoring.tinymce_config.v1': {
+            keepDefault: true,
+            plugins: [{
+              op: 'modify',
+              widgetId: 'default_contents',
+              fn: (widget) => {
+                const { config: cfg } = widget.content;
+                cfg.config.style_formats = [{ title: 'Callout', block: 'p', classes: 'text-callout' }];
+                cfg.setup.push(pluginSetup);
+                cfg.contentStyle.push(pluginCss);
+                cfg.formats.label = { inline: 'span' };
+                cfg.formats.callout = { block: 'p', classes: 'text-callout' };
+                return widget;
+              },
+            }],
+          },
+        };
+      });
+
+      afterEach(() => {
+        delete getConfig().pluginSlots;
+      });
+
+      it('passes plugin init options through to TinyMCE', () => {
+        const config = module.editorConfig(editorProps);
+        expect(config.init.style_formats).toEqual([{ title: 'Callout', block: 'p', classes: 'text-callout' }]);
+      });
+
+      it('appends plugin styles to content_style', () => {
+        const config = module.editorConfig(editorProps);
+        expect(config.init.content_style.endsWith(`\n${pluginCss}`)).toBe(true);
+        expect(config.init.content_style).toContain(tinyMCEStyles);
+      });
+
+      it('adds plugin formats without overriding the core label format', () => {
+        const config = module.editorConfig(editorProps);
+        expect(config.init.formats).toEqual({
+          label: { inline: 'label' },
+          callout: { block: 'p', classes: 'text-callout' },
+        });
+      });
+
+      it('runs the plugin setup when TinyMCE calls setup', () => {
+        const config = module.editorConfig(editorProps);
+        const editor = {
+          ui: { registry: { addButton: jest.fn(), addToggleButton: jest.fn(), addIcon: jest.fn() } },
+          on: jest.fn(),
+        };
+        config.init.setup(editor);
+        expect(editor.ui.registry.addButton).toHaveBeenCalled();
+        expect(pluginSetup).toHaveBeenCalledWith(editor);
+      });
     });
   });
 });
