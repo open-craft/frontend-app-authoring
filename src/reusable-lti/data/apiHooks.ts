@@ -5,7 +5,6 @@ import {
   catalogParameters,
   createReusableConfiguration,
   getReusableConfigurations,
-  getReusableConfiguration,
   updateReusableConfiguration,
 } from './api';
 import { CatalogFailure, CatalogQuery, UpdateConfigurationInput } from './types';
@@ -14,7 +13,6 @@ export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
   lists: () => [...reusableLtiQueryKeys.all, 'list'] as const,
   list: (query: CatalogQuery = {}) => [...reusableLtiQueryKeys.lists(), catalogParameters(query)] as const,
-  detail: (configId: string) => [...reusableLtiQueryKeys.all, 'detail', configId] as const,
 };
 
 export function catalogFailure(error: unknown, query: CatalogQuery = {}): CatalogFailure {
@@ -51,14 +49,6 @@ export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
   });
 
 export const useReusableCatalog = (query: CatalogQuery = {}) => useQuery(reusableCatalogOptions(query));
-
-export const useReusableConfiguration = (configId: string) =>
-  useQuery({
-    queryKey: reusableLtiQueryKeys.detail(configId),
-    queryFn: () => getReusableConfiguration(configId),
-    staleTime: 0,
-    retry: false,
-  });
 
 /** Returns detail with its one-time credentials; invalidates lists instead of inserting detail into them. */
 export const useCreateReusableConfiguration = () => {

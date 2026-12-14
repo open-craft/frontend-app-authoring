@@ -38,8 +38,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const CONTEXT_KINDS = new Set<unknown>(['course', 'organization', 'site']);
 
 /**
- * Only checks the few raw fields the catalog and drawer cannot degrade: the id addresses the
- * detail request, a present name is trimmed, and the context kind selects its label and icon.
+ * Only checks the few raw fields the catalog cannot degrade: the id identifies the row, a present
+ * name is trimmed, and the context kind selects its label and icon.
  */
 const hasRenderableCatalogFields = (value: unknown) =>
   isRecord(value)
@@ -64,16 +64,6 @@ export async function getReusableConfigurations(query: CatalogQuery = {}): Promi
     throw new MalformedResponseError('Unexpected reusable configuration catalog response');
   }
   return camelCaseObject(data) as CatalogPage;
-}
-
-export async function getReusableConfiguration(configId: string): Promise<ConfigurationDetail> {
-  const { data } = await getAuthenticatedHttpClient().get(getReusableConfigurationUrl(configId));
-  // The drawer reads `privacy` directly and shares the catalog fields, so a payload missing
-  // either cannot be rendered.
-  if (!isRecord(data) || !isRecord(data.privacy) || !hasRenderableCatalogFields(data)) {
-    throw new MalformedResponseError('Unexpected reusable configuration detail response');
-  }
-  return camelCaseObject(data);
 }
 
 function configurationBody(input: CreateConfigurationInput | UpdateConfigurationInput) {

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Button, Card, CardView, DataTable, Icon } from '@openedx/paragon';
+import { Card, CardView, DataTable, Icon } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogRow, CatalogView } from './data/types';
 import {
@@ -63,28 +63,9 @@ function Timestamps({ row }: { row: CatalogRow; }) {
   );
 }
 
-function DetailsButton({ row, onSelect }: { row: CatalogRow; onSelect: (configId: string) => void; }) {
-  const intl = useIntl();
-  return (
-    <Button
-      variant="link"
-      size="sm"
-      className="p-0"
-      onClick={() => onSelect(row.configId)}
-      aria-label={intl.formatMessage(messages.viewDetails, {
-        name: nameLabel(row, intl),
-        id: row.configId,
-      })}
-    >
-      {intl.formatMessage(messages.viewDetailsAction)}
-    </Button>
-  );
-}
-
-export default function CatalogTable({ rows, view, onSelect }: {
+export default function CatalogTable({ rows, view }: {
   rows: CatalogRow[];
   view: CatalogView;
-  onSelect: (configId: string) => void;
 }) {
   const intl = useIntl();
   const columns = useMemo(() => [
@@ -108,12 +89,7 @@ export default function CatalogTable({ rows, view, onSelect }: {
       accessor: 'updatedAt',
       Cell: ({ row }: { row: { original: CatalogRow; }; }) => <Timestamps row={row.original} />,
     },
-    {
-      Header: intl.formatMessage(messages.actions),
-      accessor: 'configId',
-      Cell: ({ row }: { row: { original: CatalogRow; }; }) => <DetailsButton row={row.original} onSelect={onSelect} />,
-    },
-  ], [intl, onSelect]);
+  ], [intl]);
   const CardComponent = useMemo(() =>
     function CatalogCard({ original }: { original: CatalogRow; }) {
       return (
@@ -125,12 +101,9 @@ export default function CatalogTable({ rows, view, onSelect }: {
             </div>
             <Timestamps row={original} />
           </Card.Section>
-          <Card.Footer>
-            <DetailsButton row={original} onSelect={onSelect} />
-          </Card.Footer>
         </Card>
       );
-    }, [onSelect]);
+    }, []);
   return (
     <DataTable data={rows} columns={columns} itemCount={rows.length}>
       {view === 'list' ?

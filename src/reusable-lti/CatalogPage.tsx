@@ -6,7 +6,6 @@ import { catalogFailure, useReusableCatalog } from './data/apiHooks';
 import { CatalogView } from './data/types';
 import CatalogFilters from './CatalogFilters';
 import CatalogTable from './CatalogTable';
-import CatalogDetailDrawer from './CatalogDetailDrawer';
 import CatalogStatus from './CatalogStatus';
 import { useCatalogNavigation } from './useCatalogNavigation';
 import messages from './messages';
@@ -15,9 +14,8 @@ export default function CatalogPage() {
   const intl = useIntl();
   const navigation = useCatalogNavigation();
   const [view, setView] = useState<CatalogView>('list');
-  const [selectedId, setSelectedId] = useState<string>();
   // A latch: the controls appear with the first page and then stay mounted, which is what preserves
-  // the search, filters, page and open detail through a refresh, including a refused one.
+  // the search, filters and page through a refresh, including a refused one.
   const [hasLoadedCatalog, setHasLoadedCatalog] = useState(false);
   // The only catalog request follows the query on screen, so a background refresh of a list the
   // user has navigated away from can neither answer for this view nor unmount it.
@@ -82,7 +80,7 @@ export default function CatalogPage() {
         isFetching={catalog.isFetching}
         retry={retry}
       />
-      {page && page.results.length > 0 && <CatalogTable rows={page.results} view={view} onSelect={setSelectedId} />}
+      {page && page.results.length > 0 && <CatalogTable rows={page.results} view={view} />}
       {showPager && (
         <Pagination
           pageCount={pageCount}
@@ -101,7 +99,6 @@ export default function CatalogPage() {
           )}
         </div>
       )}
-      {selectedId && <CatalogDetailDrawer configId={selectedId} onClose={() => setSelectedId(undefined)} />}
     </>
   );
 }

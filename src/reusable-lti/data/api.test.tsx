@@ -14,7 +14,6 @@ import {
 } from '@src/generic/studio-login-redirect';
 import {
   createReusableConfiguration,
-  getReusableConfiguration,
   getReusableConfigurationUrl,
   getReusableConfigurations,
   getReusableConfigurationsUrl,
@@ -103,20 +102,7 @@ it.each([
   await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
 });
 
-it.each([
-  ['a missing id', { ...detail, config_id: undefined }],
-  ['an unknown context kind', { ...detail, context: { type: 'school' } }],
-])('rejects detail payloads that cannot be rendered: %s', async (_label, body) => {
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).replyOnce(200, body);
-  await expect(getReusableConfiguration(row.config_id)).rejects.toBeInstanceOf(MalformedResponseError);
-});
-
-it('keeps a migrated null name and unconfigured context in detail', async () => {
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).replyOnce(200, { ...detail, name: null, context: null });
-  await expect(getReusableConfiguration(row.config_id)).resolves.toMatchObject({ name: null, context: null });
-});
-
-it('classifies a collection 404 as unsupported without refetching, and a missing detail as isolated from the catalog', async () => {
+it('classifies a collection 404 as unsupported without refetching', async () => {
   axiosMock.onGet(url()).reply(404);
   const wrapper = makeQueryClientWrapper(queryClient);
   const catalog = renderHook(() => useReusableCatalog(), { wrapper });
@@ -126,14 +112,12 @@ it('classifies a collection 404 as unsupported without refetching, and a missing
   expect(axiosMock.history.get).toHaveLength(1);
   catalog.unmount();
 
-  // The raw boundary rejects, and a missing detail never poisons the cached collection.
+  // The raw boundary still rejects, and a later success fills the cached collection.
   queryClient.removeQueries({ queryKey: reusableLtiQueryKeys.lists() });
   axiosMock.resetHandlers();
   axiosMock.onGet(url()).replyOnce(404).onGet(url()).reply(200, empty);
   await expect(getReusableConfigurations()).rejects.toMatchObject({ response: { status: 404 } });
   await queryClient.fetchQuery(reusableCatalogOptions());
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(404);
-  await expect(getReusableConfiguration(row.config_id)).rejects.toMatchObject({ response: { status: 404 } });
   expect(queryClient.getQueryData(reusableLtiQueryKeys.list())).toEqual(empty);
 });
 
@@ -243,14 +227,8 @@ it('shares the default list request, reuses the remounted cache, and keys filter
   expect(axiosMock.history.get[1].params).toMatchObject({ ordering: '-updated_at', search: 'other' });
 });
 
-it('retrieves released detail and writes snake-case protocol members without changing values', async () => {
+it('writes snake-case protocol members without changing values', async () => {
   const detailUrl = getReusableConfigurationUrl(row.config_id);
-  axiosMock.onGet(detailUrl).reply(200, detail);
-  expect(await getReusableConfiguration(row.config_id)).toMatchObject({
-    configId: row.config_id,
-    toolKeyConfigured: true,
-    privacy: { requireUserConfirmation: true },
-  });
   const input: CreateConfigurationInput = {
     name: 'Tool',
     context: { type: 'site' },

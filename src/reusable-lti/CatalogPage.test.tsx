@@ -17,8 +17,8 @@ import {
 } from '@src/generic/studio-login-redirect';
 import { reusableLtiQueryKeys } from './data/apiHooks';
 import { AdminWrapper, CatalogEntry, CatalogPage } from '.';
-import { getReusableConfigurationUrl, getReusableConfigurationsUrl } from './data/api';
-import { detail, empty, page, row } from './data/api.mocks';
+import { getReusableConfigurationsUrl } from './data/api';
+import { empty, page, row } from './data/api.mocks';
 
 jest.mock('@src/header', () => ({ __esModule: true, default: () => <header /> }));
 jest.mock('@edx/frontend-component-footer', () => ({ StudioFooterSlot: () => <footer /> }));
@@ -26,10 +26,6 @@ jest.mock('@edx/frontend-component-footer', () => ({ StudioFooterSlot: () => <fo
 let axiosMock: ReturnType<typeof initializeMocks>['axiosMock'];
 let queryClient: ReturnType<typeof initializeMocks>['queryClient'];
 const url = () => getReusableConfigurationsUrl();
-function detailsButton(name: string, configId = row.config_id) {
-  return screen.getByRole('button', { name: `View details for ${name} (${configId})` });
-}
-const openDetails = (name = row.name) => userEvent.click(detailsButton(name));
 const originalFetch = global.fetch;
 /** A `fetch` response, as far as axios reads it. */
 const fetchResponse = (type: ResponseType, status: number) => ({ type, status, text: async () => '' });
@@ -87,6 +83,7 @@ it('serves the default catalog from one request and keeps filters through paging
   );
   const table = await screen.findByRole('table');
   expect(within(table).getAllByRole('row')).toHaveLength(21);
+  expect(within(table).queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
   expect(screen.getAllByText('Can manage')).toHaveLength(1);
   expect(screen.getAllByText('Read only')).toHaveLength(18);
   expect(screen.getAllByText('Needs configuration').length).toBeGreaterThan(0);
@@ -95,7 +92,7 @@ it('serves the default catalog from one request and keeps filters through paging
   await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /View details for/ })).toHaveLength(20);
+  expect(screen.queryByRole('button', { name: /View details/ })).not.toBeInTheDocument();
   expect(await screen.findByTitle(`Course — ${longCourseKey}`)).toHaveTextContent(longCourseKey);
   expect(axiosMock.history.get).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'List view' }));
@@ -120,7 +117,7 @@ it('serves the default catalog from one request and keeps filters through paging
     page: 1,
   });
   await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
-  expect(await screen.findByRole('button', { name: /View details for Page two only/ })).toBeInTheDocument();
+  expect(await screen.findByText('Page two only')).toBeInTheDocument();
   expect(axiosMock.history.get[5].params).toMatchObject({
     search: 'shared',
     context_type: 'course',
@@ -319,16 +316,11 @@ it('applies a search still waiting in the debounce to page one, and discards one
   }
 });
 
-it('keeps duplicate and unnamed rows addressable in both views instead of rejecting the page', async () => {
+it('keeps duplicate and unnamed rows readable in both views instead of rejecting the page', async () => {
   const duplicate = { ...row, config_id: 'aaaaaaaa-1111-2222-3333-444444444444', name: 'Shared app' };
   const sameName = { ...row, config_id: 'bbbbbbbb-1111-2222-3333-444444444444', name: 'Shared app' };
   const unnamed = { ...row, config_id: 'cccccccc-1111-2222-3333-444444444444', name: null };
   axiosMock.onGet(url()).reply(200, { count: 3, next: null, previous: null, results: [duplicate, sameName, unnamed] });
-  axiosMock.onGet(getReusableConfigurationUrl(unnamed.config_id)).reply(200, {
-    ...detail,
-    config_id: unnamed.config_id,
-    name: null,
-  });
   render(
     <AdminWrapper>
       <CatalogPage />
@@ -338,15 +330,9 @@ it('keeps duplicate and unnamed rows addressable in both views instead of reject
   expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument();
   expect(screen.getAllByText('Shared app')).toHaveLength(2);
   expect(within(table).getByText('Unnamed configuration')).toBeInTheDocument();
-  expect(
-    screen.getByRole('button', { name: `View details for Shared app (${duplicate.config_id})` }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole('button', { name: `View details for Shared app (${sameName.config_id})` }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole('button', { name: `View details for Unnamed configuration (${unnamed.config_id})` }),
-  ).toBeInTheDocument();
+  expect(within(table).getByText('(aaaaaaaa)')).toBeInTheDocument();
+  expect(within(table).getByText('(bbbbbbbb)')).toBeInTheDocument();
+  expect(within(table).getByText('(cccccccc)')).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -354,13 +340,6 @@ it('keeps duplicate and unnamed rows addressable in both views instead of reject
   expect(screen.getByText('(aaaaaaaa)')).toBeInTheDocument();
   expect(screen.getByText('(bbbbbbbb)')).toBeInTheDocument();
   expect(screen.getByText('(cccccccc)')).toBeInTheDocument();
-
-  await userEvent.click(
-    screen.getByRole('button', { name: `View details for Unnamed configuration (${unnamed.config_id})` }),
-  );
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  expect(await within(drawer).findByRole('heading', { name: 'Unnamed configuration' })).toBeInTheDocument();
-  expect(within(drawer).getByText(unnamed.config_id)).toBeInTheDocument();
 });
 
 it('offers a way out of an out-of-range page instead of claiming an empty catalog', async () => {
@@ -407,171 +386,6 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
   expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
 });
 
-it('returns focus to the row or card action that opened the drawer in both views', async () => {
-  axiosMock.onGet(url()).reply(200, page);
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-  const rowTrigger = detailsButton(row.name);
-  await userEvent.click(rowTrigger);
-  await screen.findByRole('dialog', { name: 'Configuration details' });
-  await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  await waitFor(() => expect(rowTrigger).toHaveFocus());
-  expect(rowTrigger).toBeInTheDocument();
-
-  await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
-  const cardTrigger = await screen.findByRole('button', { name: `View details for ${row.name} (${row.config_id})` });
-  await userEvent.click(cardTrigger);
-  await screen.findByRole('dialog', { name: 'Configuration details' });
-  await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  await waitFor(() => expect(cardTrigger).toHaveFocus());
-  expect(cardTrigger).toBeInTheDocument();
-});
-
-it('shows allowlisted detail, copies only the configuration UUID, and handles clipboard failure', async () => {
-  axiosMock.onGet(url()).reply(200, page);
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, {
-    ...detail,
-    description: 'A saved tool description',
-    custom_parameters: ['case_sensitive=Keep_This'],
-    registration_urls: { login_url: 'https://platform.invalid/login', jwks_url: 'https://platform.invalid/keys' },
-  });
-  const writeText = jest.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-  await openDetails();
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  expect(await within(drawer).findByText('A saved tool description')).toBeInTheDocument();
-  expect(within(drawer).getByText('Saved · Not yet available for launches')).toBeInTheDocument();
-  expect(within(drawer).getByText('case_sensitive=Keep_This')).toBeInTheDocument();
-  expect(within(drawer).getByText('client')).toBeInTheDocument();
-  expect(drawer).not.toHaveTextContent('platform.invalid');
-  expect(drawer).not.toHaveTextContent('Inactive');
-  expect(drawer).not.toHaveTextContent('registration_urls');
-  expect(within(drawer).getByText('Inline frame')).toBeInTheDocument();
-  expect(within(drawer).getByText('Declarative')).toBeInTheDocument();
-  expect(drawer).not.toHaveTextContent('iframe');
-  expect(drawer).not.toHaveTextContent('declarative');
-  expect(drawer.closest('[role="alert"], [aria-atomic="true"]')).toBeNull();
-  await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Close details' })).toHaveFocus());
-  expect(within(drawer).queryByRole('button', { name: /Edit|Archive|Deactivate/ })).not.toBeInTheDocument();
-  await userEvent.click(within(drawer).getByRole('button', { name: 'Copy configuration ID' }));
-  expect(writeText).toHaveBeenCalledWith(row.config_id);
-  expect(await within(drawer).findByText('Configuration ID copied.')).toBeInTheDocument();
-  writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
-  await userEvent.click(within(drawer).getByRole('button', { name: 'Copy configuration ID' }));
-  expect(await within(drawer).findByText(/Could not copy the configuration ID/)).toBeInTheDocument();
-  await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  await waitFor(() => expect(screen.getByRole('button', { name: /View details for/ })).toHaveFocus());
-  expect(axiosMock.history.get).toHaveLength(2);
-});
-
-it('shows unassigned rows as needing configuration without inferring identity or offering edits', async () => {
-  axiosMock.onGet(url()).reply(200, { ...page, results: [{ ...row, version: null, context: null, can_manage: true }] });
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, {
-    ...detail,
-    version: null,
-    context: null,
-    launch_url: null,
-    oidc_url: null,
-    tool_key_mode: null,
-    client_id: null,
-    deployment_id: null,
-    can_manage: true,
-  });
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-  await openDetails();
-  const drawer = await screen.findByRole('dialog');
-  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
-  expect(within(drawer).getAllByText('Needs configuration').length).toBeGreaterThan(0);
-  expect(within(drawer).getAllByText('Not provided').length).toBeGreaterThan(0);
-  expect(within(drawer).queryByText('Saved · Not yet available for launches')).not.toBeInTheDocument();
-  expect(within(drawer).queryByText('LTI 1.3')).not.toBeInTheDocument();
-  expect(within(drawer).queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
-});
-
-it.each([404, 401, 403, 500, 'HTML'] as const)(
-  'keeps detail %s isolated from site availability and allows retry',
-  async failure => {
-    axiosMock.onGet(url()).reply(200, page);
-    const handler = axiosMock.onGet(getReusableConfigurationUrl(row.config_id));
-    if (failure === 'HTML') { handler.replyOnce(200, '<html>Sign in</html>'); }
-    else { handler.replyOnce(failure); }
-    axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
-    render(
-      <AdminWrapper>
-        <CatalogPage />
-      </AdminWrapper>,
-    );
-    await screen.findByRole('table');
-    await openDetails();
-    const drawer = await screen.findByRole('dialog');
-    const copy = failure === 404
-      ? /no longer available to you/
-      : failure === 401 || failure === 403
-      ? /do not have access/
-      : /details could not be loaded/;
-    expect(await within(drawer).findByText(copy)).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Retry' }));
-    expect(await within(drawer).findByText('Saved · Not yet available for launches')).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
-    expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(1);
-  },
-);
-
-it.each([
-  {
-    overrides: { tool_key_mode: 'keyset_url', open_tool_in: 'new_window', ags_mode: 'programmatic' },
-    labels: ['Key set URL', 'New window', 'Programmatic'],
-    unknownCount: 0,
-  },
-  {
-    overrides: { tool_key_mode: 'public_key', open_tool_in: 'modal', ags_mode: 'disabled' },
-    labels: ['Public key', 'Modal window', 'Disabled'],
-    unknownCount: 0,
-  },
-  {
-    overrides: { tool_key_mode: 'rotating_key', open_tool_in: 'popout', ags_mode: 'declarative' },
-    labels: ['Not recognized', 'Declarative'],
-    unknownCount: 2,
-  },
-])('localizes stored modes without showing wire tokens', async ({ overrides, labels, unknownCount }) => {
-  axiosMock.onGet(url()).reply(200, page);
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, { ...detail, ...overrides });
-  render(
-    <AdminWrapper>
-      <CatalogPage />
-    </AdminWrapper>,
-  );
-  await screen.findByRole('table');
-  await openDetails();
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
-  // Every stored mode shown either resolves to its label or, at most, to the honest 'Not recognized' fallback.
-  expect(within(drawer).queryAllByText('Not recognized')).toHaveLength(unknownCount);
-  labels.forEach(label => expect(within(drawer).getAllByText(label).length).toBeGreaterThan(0));
-  Object.values(overrides).forEach(token => expect(drawer).not.toHaveTextContent(token));
-});
-
 it('keeps the stale catalog with one retry when a default or filtered refresh fails', async () => {
   let failDefault = false;
   let failFiltered = false;
@@ -583,7 +397,6 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
     }
     return [200, isFiltered ? filtered : page];
   });
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
   render(
     <AdminWrapper>
       <CatalogPage />
@@ -606,12 +419,9 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
   expect(screen.getByRole('table')).toBeInTheDocument();
   expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(3);
 
-  // A failed filtered refresh keeps the previous rows, the search value and the open drawer, with a single alert.
+  // A failed filtered refresh keeps the previous rows and the search value, with a single alert.
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
   await screen.findByText('Filtered shared tool');
-  await openDetails('Filtered shared tool');
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  await within(drawer).findByRole('button', { name: 'Copy configuration ID' });
   failFiltered = true;
   await act(async () => {
     await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
@@ -619,11 +429,8 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
   expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
   expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
-  expect(screen.getByRole('table', { hidden: true })).toBeInTheDocument();
+  expect(screen.getByRole('table')).toBeInTheDocument();
   expect(screen.getByDisplayValue('shared')).toBeInTheDocument();
-  expect(screen.getByRole('dialog', { name: 'Configuration details' })).toBeInTheDocument();
-  await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   failFiltered = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
@@ -640,7 +447,6 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
     }
     return [200, config.params.search === 'shared' ? filtered : page];
   });
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
   render(
     <AdminWrapper>
       <CatalogPage />
@@ -649,9 +455,6 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
   await screen.findByRole('table');
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
   await screen.findByText('Filtered shared tool');
-  await openDetails('Filtered shared tool');
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  await within(drawer).findByText('Saved · Not yet available for launches');
   expect(queryClient.getQueryData(reusableLtiQueryKeys.list({ search: 'shared' }))).toBeTruthy();
 
   refuseFiltered = true;
@@ -662,12 +465,7 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
   expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
   expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(screen.queryByText('Filtered shared tool')).not.toBeInTheDocument();
-  expect(screen.queryByRole('table', { hidden: true })).not.toBeInTheDocument();
-  expect(screen.getByRole('dialog', { name: 'Configuration details' })).toBeInTheDocument();
-  expect(within(drawer).getByText('Saved · Not yet available for launches')).toBeInTheDocument();
-
-  await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('shared');
@@ -687,7 +485,6 @@ it('keeps the filtered view and its draft when the unfiltered list is refused in
     }
     return refuseUnfiltered ? [401] : [200, page];
   });
-  axiosMock.onGet(getReusableConfigurationUrl(row.config_id)).reply(200, detail);
   render(
     <AdminWrapper>
       <CatalogPage />
@@ -696,9 +493,6 @@ it('keeps the filtered view and its draft when the unfiltered list is refused in
   await screen.findByRole('table');
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'shared');
   await screen.findByText('Filtered shared tool');
-  await openDetails('Filtered shared tool');
-  const drawer = await screen.findByRole('dialog', { name: 'Configuration details' });
-  await within(drawer).findByText('Saved · Not yet available for launches');
 
   // A background refresh only re-requests the list on screen, so the unfiltered refusal is not seen.
   refuseUnfiltered = true;
@@ -706,15 +500,8 @@ it('keeps the filtered view and its draft when the unfiltered list is refused in
     await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
   });
   expect(unfilteredRequests()).toHaveLength(1);
-  expect(screen.getByRole('dialog', { name: 'Configuration details' })).toBeInTheDocument();
-  expect(within(drawer).getByText('Saved · Not yet available for launches')).toBeInTheDocument();
-  // The page behind the modal is out of the accessibility tree, not unmounted, so its row is read by text.
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
   expect(screen.queryByText('You do not have access to reusable LTI configurations.')).not.toBeInTheDocument();
-
-  // Closing the drawer hands the page back with its filtered rows and its search draft intact.
-  await userEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(await screen.findByRole('table')).toBeInTheDocument();
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('shared');
@@ -748,32 +535,6 @@ it('offers retry, not a permission problem, after a cancelled sign-in for a Stud
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(2);
-  } finally {
-    removeInterceptor();
-    resetStudioLoginRedirect();
-  }
-});
-
-it('keeps the detail drawer retryable after a cancelled sign-in for a Studio 401', async () => {
-  const removeInterceptor = startStudioSignIn();
-  try {
-    const detailUrl = getReusableConfigurationUrl(row.config_id);
-    axiosMock.onGet(url()).reply(200, page);
-    axiosMock.onGet(detailUrl).replyOnce(401).onGet(detailUrl).reply(200, detail);
-    render(
-      <AdminWrapper>
-        <CatalogPage />
-      </AdminWrapper>,
-    );
-    await screen.findByRole('table');
-    await openDetails();
-    await waitFor(() => expect(getSignInPromptStatus()).toEqual('signedOut'));
-    act(() => cancelSignIn());
-    const drawer = await screen.findByRole('dialog');
-    expect(await within(drawer).findByText(/details could not be loaded/)).toBeInTheDocument();
-    expect(within(drawer).queryByText(/do not have access/)).not.toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Retry' }));
-    expect(await within(drawer).findByText('Saved · Not yet available for launches')).toBeInTheDocument();
   } finally {
     removeInterceptor();
     resetStudioLoginRedirect();
