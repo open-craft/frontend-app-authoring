@@ -7,12 +7,14 @@ import {
   getReusableConfigurations,
   updateReusableConfiguration,
 } from './api';
+import { getReusableLtiScopes } from './scopePicker';
 import { CatalogFailure, CatalogQuery, UpdateConfigurationInput } from './types';
 
 export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
   lists: () => [...reusableLtiQueryKeys.all, 'list'] as const,
   list: (query: CatalogQuery = {}) => [...reusableLtiQueryKeys.lists(), catalogParameters(query)] as const,
+  scopes: () => [...reusableLtiQueryKeys.all, 'scopes'] as const,
 };
 
 export function catalogFailure(error: unknown, query: CatalogQuery = {}): CatalogFailure {
@@ -40,6 +42,14 @@ export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
   });
 
 export const useReusableCatalog = (query: CatalogQuery = {}) => useQuery(reusableCatalogOptions(query));
+
+export const useReusableLtiScopes = () =>
+  useQuery({
+    queryKey: reusableLtiQueryKeys.scopes(),
+    queryFn: () => getReusableLtiScopes(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
 /** Returns detail with its one-time credentials; invalidates lists instead of inserting detail into them. */
 export const useCreateReusableConfiguration = () => {

@@ -19,6 +19,7 @@ import { reusableLtiQueryKeys } from './data/apiHooks';
 import { DEFAULT_CATALOG_QUERY } from './useCatalogNavigation';
 import { AdminWrapper, CatalogEntry, CatalogPage } from '.';
 import { getReusableConfigurationsUrl } from './data/api';
+import { getReusableLtiScopesUrl } from './data/scopePicker';
 import { empty, page, row } from './data/api.mocks';
 
 jest.mock('@src/header', () => ({ __esModule: true, default: () => <header /> }));
@@ -45,6 +46,7 @@ const startStudioSignIn = () => {
 
 beforeEach(() => {
   ({ axiosMock, queryClient } = initializeMocks());
+  axiosMock.onGet(getReusableLtiScopesUrl()).reply(200, { orgs: [], runs: [] });
   resetStudioLoginRedirect();
 });
 
@@ -54,12 +56,13 @@ afterEach(() => {
 
 it('serves the default catalog from one request and keeps filters through paging and view changes', async () => {
   const longCourseKey = 'course-v1:VeryLongOrganization+VeryLongCourse+VeryLongRunName';
+  const longCourseName = 'Very Long Course Name';
   const rows = Array.from({ length: 20 }, (_, index) => ({
     ...row,
     config_id: `config-${index}`,
     name: `Shared app ${index}`,
     can_manage: index === 0,
-    ...(index === 2 ? { context: { type: 'course', key: longCourseKey }, version: null } : {}),
+    ...(index === 2 ? { context: { type: 'course', key: longCourseKey, name: longCourseName }, version: null } : {}),
   }));
   const filteredName = (params: Record<string, string | number | undefined>) => {
     if (params.page === 2) { return 'Page two only'; }
@@ -80,22 +83,26 @@ it('serves the default catalog from one request and keeps filters through paging
       <CatalogPage />
     </AdminWrapper>,
   );
-  const table = await screen.findByRole('table');
-  expect(within(table).getAllByRole('row')).toHaveLength(21);
-  expect(within(table).queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+  const results = await screen.findByRole('region', { name: 'App results' });
+  expect(within(results).getAllByRole('heading', { level: 3 })).toHaveLength(20);
+  expect(within(results).getByRole('heading', { name: 'Shared app 0' })).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
   expect(screen.getAllByText('Can manage')).toHaveLength(1);
   expect(screen.getAllByText('Read only')).toHaveLength(18);
   expect(screen.getAllByText('Needs configuration').length).toBeGreaterThan(0);
-  expect(axiosMock.history.get).toHaveLength(1);
+  const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
+  expect(catalogRequests()).toHaveLength(1);
   // Recently Added is the list frame's default, so the first request states it rather than relying on the server.
-  expect(axiosMock.history.get[0].params).toMatchObject({ ordering: '-created_at', page: 1 });
+  expect(catalogRequests()[0].params).toMatchObject({ ordering: '-created_at', page: 1 });
   await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /View details/ })).not.toBeInTheDocument();
-  expect(await screen.findByTitle(`Course — ${longCourseKey}`)).toHaveTextContent(longCourseKey);
-  expect(axiosMock.history.get).toHaveLength(1);
+  expect(await screen.findByTitle(longCourseName)).toHaveTextContent(longCourseName);
+  expect(catalogRequests()).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'List view' }));
+  expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
   expect(await screen.findByText('Search only')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Filter apps: All Apps/ }));
@@ -104,18 +111,18 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(await screen.findByText('Course context only')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently Added/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
-  expect(axiosMock.history.get).toHaveLength(4);
-  expect(axiosMock.history.get[3].params).toMatchObject({ search: 'shared', context_type: 'course', page: 1 });
-  expect(axiosMock.history.get[3].params).not.toHaveProperty('ordering');
+  expect(catalogRequests()).toHaveLength(4);
+  expect(catalogRequests()[3].params).toMatchObject({ search: 'shared', context_type: 'course', page: 1 });
+  expect(catalogRequests()[3].params).not.toHaveProperty('ordering');
   await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
   expect(await screen.findByText('Page two only')).toBeInTheDocument();
-  expect(axiosMock.history.get[4].params).toMatchObject({ search: 'shared', context_type: 'course', page: 2 });
-  expect(axiosMock.history.get[4].params).not.toHaveProperty('ordering');
+  expect(catalogRequests()[4].params).toMatchObject({ search: 'shared', context_type: 'course', page: 2 });
+  expect(catalogRequests()[4].params).not.toHaveProperty('ordering');
   expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 21');
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Name A–Z/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Last updated' }));
   expect(await screen.findByText('Updated only')).toBeInTheDocument();
-  expect(axiosMock.history.get[5].params).toMatchObject({ ordering: '-updated_at', page: 1 });
+  expect(catalogRequests()[5].params).toMatchObject({ ordering: '-updated_at', page: 1 });
   expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 21');
   expect(axiosMock.history.post).toHaveLength(0);
   expect(axiosMock.history.patch).toHaveLength(0);
@@ -167,14 +174,15 @@ it('keeps the pager while an uncached page loads but not while new filters load'
       <CatalogPage />
     </AdminWrapper>,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('region', { name: 'App results' });
   expect(screen.getAllByText('Shared app')).toHaveLength(20);
-  expect(axiosMock.history.get[0].params).toMatchObject({ ordering: '-created_at' });
+  const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
+  expect(catalogRequests()[0].params).toMatchObject({ ordering: '-created_at' });
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently Added/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
-  expect(axiosMock.history.get).toHaveLength(2);
-  expect(axiosMock.history.get[1].params).toMatchObject({ page: 1 });
-  expect(axiosMock.history.get[1].params).not.toHaveProperty('ordering');
+  expect(catalogRequests()).toHaveLength(2);
+  expect(catalogRequests()[1].params).toMatchObject({ page: 1 });
+  expect(catalogRequests()[1].params).not.toHaveProperty('ordering');
   const heading = screen.getByRole('heading', { name: 'App results' });
   expect(heading).not.toHaveFocus();
 
@@ -182,33 +190,33 @@ it('keeps the pager while an uncached page loads but not while new filters load'
   nextPage.focus();
   await userEvent.keyboard('{Enter}');
   expect(screen.getByRole('navigation', { name: 'Configuration pages' })).toBeInTheDocument();
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
   await waitFor(() => expect(heading).toHaveFocus());
 
   await act(async () => {
     releaseSecondPage();
   });
-  const table = await screen.findByRole('table');
-  expect(within(table).getAllByRole('row')).toHaveLength(6);
+  const secondResults = await screen.findByRole('region', { name: 'App results' });
+  expect(within(secondResults).getAllByRole('heading', { level: 3 })).toHaveLength(5);
   expect(screen.getByRole('status')).toHaveTextContent('Showing 5 of 25');
   expect(screen.getAllByText('Shared app')).toHaveLength(5);
   expect(screen.getByRole('navigation', { name: 'Configuration pages' })).toBeInTheDocument();
   expect(heading).toHaveFocus();
-  expect(axiosMock.history.get[2].params).toMatchObject({ page: 2 });
-  expect(axiosMock.history.get[2].params).not.toHaveProperty('ordering');
+  expect(catalogRequests()[2].params).toMatchObject({ page: 2 });
+  expect(catalogRequests()[2].params).not.toHaveProperty('ordering');
 
   await userEvent.click(screen.getByRole('button', { name: /Filter apps: All Apps/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Course Level' }));
   expect(screen.queryByRole('navigation', { name: 'Configuration pages' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
 
   await act(async () => {
     releaseFilteredPage();
   });
-  const filteredTable = await screen.findByRole('table');
-  expect(within(filteredTable).getAllByRole('row')).toHaveLength(3);
+  const filteredResults = await screen.findByRole('region', { name: 'App results' });
+  expect(within(filteredResults).getAllByRole('heading', { level: 3 })).toHaveLength(2);
   expect(screen.queryByRole('navigation', { name: 'Configuration pages' })).not.toBeInTheDocument();
-  expect(axiosMock.history.get[3].params).toMatchObject({ context_type: 'course', page: 1 });
+  expect(catalogRequests()[3].params).toMatchObject({ context_type: 'course', page: 1 });
 });
 
 it('shows empty states and clears filters', async () => {
@@ -251,8 +259,8 @@ it('applies a search still waiting in the debounce to page one, and discards one
         <CatalogPage />
       </AdminWrapper>,
     );
-    const table = await screen.findByRole('table');
-    expect(within(table).getAllByRole('row')).toHaveLength(21);
+    const results = await screen.findByRole('region', { name: 'App results' });
+    expect(within(results).getAllByRole('heading', { level: 3 })).toHaveLength(20);
     const heading = screen.getByRole('heading', { name: 'App results' });
 
     // The pager on screen belongs to the applied search, not to the text still waiting in the debounce.
@@ -274,8 +282,8 @@ it('applies a search still waiting in the debounce to page one, and discards one
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('');
     expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveFocus();
-    const unfiltered = await screen.findByRole('table');
-    expect(within(unfiltered).getAllByRole('row')).toHaveLength(21);
+    const unfiltered = await screen.findByRole('region', { name: 'App results' });
+    expect(within(unfiltered).getAllByRole('heading', { level: 3 })).toHaveLength(20);
     await act(async () => {
       jest.advanceTimersByTime(500);
     });
@@ -297,17 +305,19 @@ it('keeps duplicate and unnamed rows readable in both views instead of rejecting
       <CatalogPage />
     </AdminWrapper>,
   );
-  const table = await screen.findByRole('table');
+  const results = await screen.findByRole('region', { name: 'App results' });
   expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument();
-  expect(screen.getAllByText('Shared app')).toHaveLength(2);
-  expect(within(table).getByText('Unnamed configuration')).toBeInTheDocument();
-  expect(within(table).getByText('(aaaaaaaa)')).toBeInTheDocument();
-  expect(within(table).getByText('(bbbbbbbb)')).toBeInTheDocument();
-  expect(within(table).getByText('(cccccccc)')).toBeInTheDocument();
+  expect(within(results).getAllByRole('heading', { name: 'Shared app' })).toHaveLength(2);
+  expect(within(results).getByRole('heading', { name: 'Unnamed configuration' })).toBeInTheDocument();
+  expect(within(results).getByText('(aaaaaaaa)')).toBeInTheDocument();
+  expect(within(results).getByText('(bbbbbbbb)')).toBeInTheDocument();
+  expect(within(results).getByText('(cccccccc)')).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+  expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  expect(screen.getAllByText('Shared app')).toHaveLength(2);
+  expect(within(screen.getByRole('region', { name: 'App results' })).getAllByRole('heading', { name: 'Shared app' }))
+    .toHaveLength(2);
   expect(screen.getByText('(aaaaaaaa)')).toBeInTheDocument();
   expect(screen.getByText('(bbbbbbbb)')).toBeInTheDocument();
   expect(screen.getByText('(cccccccc)')).toBeInTheDocument();
@@ -340,7 +350,7 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
       <CatalogPage />
     </AdminWrapper>,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('region', { name: 'App results' });
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
   expect(await screen.findByText('Matching app 19')).toBeInTheDocument();
   await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
@@ -351,9 +361,9 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
   expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Go to first page' }));
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
-  const table = await screen.findByRole('table');
-  expect(within(table).getAllByRole('row')).toHaveLength(21);
-  expect(within(table).getByText('Matching app 19')).toBeInTheDocument();
+  const results = await screen.findByRole('region', { name: 'App results' });
+  expect(within(results).getAllByRole('heading', { level: 3 })).toHaveLength(20);
+  expect(within(results).getByRole('heading', { name: 'Matching app 19' })).toBeInTheDocument();
   expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
 });
 
@@ -373,9 +383,9 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
       <CatalogPage />
     </AdminWrapper>,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('region', { name: 'App results' });
 
-  // The page and the list share one request, so a failed default refresh reports exactly once and keeps the table.
+  // The page and the list share one request, so a failed default refresh reports exactly once and keeps the results.
   failDefault = true;
   await act(async () => {
     await queryClient.invalidateQueries({ queryKey: reusableLtiQueryKeys.lists() });
@@ -383,11 +393,11 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
   expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
   expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
   expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
-  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
   failDefault = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
-  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
   expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(3);
 
   // A failed filtered refresh keeps the previous rows and the search value, with a single alert.
@@ -400,12 +410,12 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
   expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
   expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
-  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
   expect(screen.getByDisplayValue('shared')).toBeInTheDocument();
   failFiltered = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
-  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
 });
 
@@ -423,7 +433,7 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
       <CatalogPage />
     </AdminWrapper>,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('region', { name: 'App results' });
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
   await screen.findByText('Filtered shared tool');
   expect(
@@ -438,7 +448,7 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
   expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
   expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(screen.queryByText('Filtered shared tool')).not.toBeInTheDocument();
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
   expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
@@ -463,7 +473,7 @@ it('keeps the filtered view and its draft when the unfiltered list is refused in
       <CatalogPage />
     </AdminWrapper>,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('region', { name: 'App results' });
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
   await screen.findByText('Filtered shared tool');
 
@@ -475,7 +485,7 @@ it('keeps the filtered view and its draft when the unfiltered list is refused in
   expect(unfilteredRequests()).toHaveLength(1);
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
   expect(screen.queryByText('You do not have access to reusable LTI configurations.')).not.toBeInTheDocument();
-  expect(await screen.findByRole('table')).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'App results' })).toBeInTheDocument();
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
   expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 1');
@@ -485,7 +495,7 @@ it('keeps the filtered view and its draft when the unfiltered list is refused in
   expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
   expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(unfilteredRequests()).toHaveLength(2);
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
   expect(screen.queryByText('Shared tool')).not.toBeInTheDocument();
   expect(screen.queryByText('Filtered shared tool')).not.toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('');
@@ -506,7 +516,7 @@ it('offers retry, not a permission problem, after a cancelled sign-in for a Stud
     expect(await screen.findByText(/Configurations could not be loaded/)).toBeInTheDocument();
     expect(screen.queryByText(/do not have access/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'App results' })).toBeInTheDocument();
     expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(2);
   } finally {
     removeInterceptor();
@@ -531,6 +541,6 @@ it.each([
   );
   expect(await screen.findByText(new RegExp(String(copy)))).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  expect(axiosMock.history.get).toHaveLength(1);
+  expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
+  expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(1);
 });

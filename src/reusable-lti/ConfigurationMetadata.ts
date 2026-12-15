@@ -17,10 +17,20 @@ export const contextIcon = (row: CatalogRow) => {
   return { course: School, organization: Business, site: Public }[row.context.type];
 };
 
-export const contextLabel = (row: CatalogRow, intl: IntlShape): string =>
-  row.context
-    ? [intl.formatMessage(messages[row.context.type]), row.context.key].filter(Boolean).join(' — ')
-    : intl.formatMessage(messages.needsConfiguration);
+const contextName = (row: CatalogRow): string | null => {
+  if (typeof row.context?.name !== 'string') {
+    return null;
+  }
+  const name = row.context.name.trim();
+  return name || null;
+};
+
+export const contextLabel = (row: CatalogRow, intl: IntlShape): string => {
+  if (!row.context) {
+    return intl.formatMessage(messages.needsConfiguration);
+  }
+  return contextName(row) ?? intl.formatMessage(messages[row.context.type]);
+};
 
 export const versionLabel = (row: CatalogRow, intl: IntlShape): string =>
   row.version ? (row.version === 'lti_1p1' ? 'LTI 1.1' : 'LTI 1.3') : intl.formatMessage(messages.needsConfiguration);

@@ -1,6 +1,6 @@
 export type LtiVersion = 'lti_1p1' | 'lti_1p3';
 
-export type ConfigurationContext = { type: 'course' | 'organization' | 'site'; key?: string; };
+export type ConfigurationContext = { type: 'course' | 'organization' | 'site'; key?: string; name?: string; };
 
 export type AgsMode = 'disabled' | 'declarative' | 'programmatic';
 
@@ -105,11 +105,32 @@ export interface CatalogQuery {
   search?: string;
   contextType?: ConfigurationContext['type'];
   version?: string;
+  /** Organization scope filter, selected through the scope breadcrumb. */
+  org?: string;
   /** Server-side applicability filter; the catalog page no longer exposes a control for it. */
   courseKey?: string;
   ordering?: 'recent' | 'name' | 'updated';
   page?: number;
 }
+
+export interface ScopeOption {
+  value: string;
+  label: string;
+}
+
+export interface CourseRunScopeOption extends ScopeOption {
+  org: string;
+  course: string;
+  run: string;
+  displayName: string;
+  isActive: boolean;
+  created: string | null;
+}
+
+export type CatalogScope =
+  | { kind: 'learning-site'; }
+  | { kind: 'organization'; organization: ScopeOption; }
+  | { kind: 'course-run'; organization: ScopeOption; courseRun: CourseRunScopeOption; };
 
 export interface CatalogPage {
   count: number;

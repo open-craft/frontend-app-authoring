@@ -1,5 +1,5 @@
 import { ComponentType } from 'react';
-import { Dropdown, Icon, IconButton, SearchField } from '@openedx/paragon';
+import { Dropdown, Icon, IconButton, SearchField, Stack } from '@openedx/paragon';
 import { FilterList, GridView, ListView } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogPage, CatalogQuery, CatalogView } from './data/types';
@@ -11,7 +11,7 @@ type FilterOption = {
   label: string;
 };
 
-function FilterDropdown({ id, label, selected, options, onSelect, icon, size }: {
+function FilterDropdown({ id, label, selected, options, onSelect, icon, size, disabled = false }: {
   id: string;
   label: string;
   selected: string;
@@ -19,6 +19,7 @@ function FilterDropdown({ id, label, selected, options, onSelect, icon, size }: 
   onSelect: (value: string) => void;
   icon?: ComponentType;
   size?: 'sm';
+  disabled?: boolean;
 }) {
   const selectedLabel = options.find(option => option.value === selected)?.label ?? options[0].label;
   return (
@@ -29,6 +30,7 @@ function FilterDropdown({ id, label, selected, options, onSelect, icon, size }: 
         size={size}
         className="d-inline-flex align-items-center"
         aria-label={`${label}: ${selectedLabel}`}
+        disabled={disabled}
       >
         {icon && <Icon src={icon} className="mr-2" />}
         {selectedLabel}
@@ -80,15 +82,16 @@ const CatalogFilters = ({
     { value: 'name', label: intl.formatMessage(messages.nameAsc) },
     { value: 'updated', label: intl.formatMessage(messages.updated) },
   ];
-  const contextValue = query.contextType ?? '';
+  const contextLocked = Boolean(query.courseKey);
+  const contextValue = contextLocked ? 'course' : (query.contextType ?? '');
   const sortValue = query.ordering ?? 'recent';
   const shown = page?.results.length ?? 0;
 
   return (
     <>
-      <div className="d-flex flex-wrap align-items-center mb-3" style={{ gap: '1rem 3rem' }}>
-        <div className="d-flex flex-wrap align-items-center flex-grow-1" style={{ gap: '0.5rem' }}>
-          <div ref={controls.searchFieldRef} style={{ flex: '0 1 245px', minWidth: '12rem' }}>
+      <Stack direction="horizontal" gap={3} className="flex-wrap align-items-center mb-3">
+        <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center flex-grow-1">
+          <div ref={controls.searchFieldRef} className="flex-grow-1">
             <SearchField
               className="w-100"
               label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
@@ -105,10 +108,11 @@ const CatalogFilters = ({
             selected={contextValue}
             options={contextOptions}
             icon={FilterList}
+            disabled={contextLocked}
             onSelect={value => onChange({ contextType: (value || undefined) as CatalogQuery['contextType'] })}
           />
-        </div>
-        <div className="d-flex flex-wrap align-items-center justify-content-end ml-auto" style={{ gap: '0.5rem' }}>
+        </Stack>
+        <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center justify-content-end ml-auto">
           {!!page?.count && (
             <span className="text-muted small" role="status">
               {intl.formatMessage(messages.showingCount, { shown, count: page.count })}
@@ -136,8 +140,8 @@ const CatalogFilters = ({
             isActive={view === 'list'}
             onClick={() => onViewChange('list')}
           />
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </>
   );
 };

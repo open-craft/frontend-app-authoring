@@ -5,7 +5,8 @@ import { CATALOG_PAGE_SIZE } from './data/api';
 import { catalogFailure, useReusableCatalog } from './data/apiHooks';
 import { CatalogView } from './data/types';
 import CatalogFilters from './CatalogFilters';
-import CatalogTable from './CatalogTable';
+import CatalogScopeBreadcrumb from './CatalogScopeBreadcrumb';
+import CatalogResults from './CatalogResults';
 import CatalogStatus from './CatalogStatus';
 import { useCatalogNavigation } from './useCatalogNavigation';
 import messages from './messages';
@@ -27,16 +28,25 @@ export default function CatalogPage() {
   if (catalog.data && !hasLoadedCatalog) {
     setHasLoadedCatalog(true);
   }
+  const header = (
+    <>
+      <CatalogScopeBreadcrumb scope={navigation.scope} onChangeScope={navigation.changeScope} />
+      <h1 className="mb-4">{intl.formatMessage(messages.title)}</h1>
+    </>
+  );
   // Before the first page there is nothing to control, so a slow or denied direct visit shows the
   // status alone instead of an empty toolbar.
   if (!hasLoadedCatalog) {
     return (
-      <CatalogStatus
-        failure={failure}
-        isPending={catalog.isPending}
-        isFetching={catalog.isFetching}
-        retry={retry}
-      />
+      <>
+        {header}
+        <CatalogStatus
+          failure={failure}
+          isPending={catalog.isPending}
+          isFetching={catalog.isFetching}
+          retry={retry}
+        />
+      </>
     );
   }
 
@@ -54,6 +64,7 @@ export default function CatalogPage() {
 
   return (
     <>
+      {header}
       <CatalogFilters
         controls={navigation.filters}
         query={navigation.query}
@@ -62,7 +73,7 @@ export default function CatalogPage() {
         onViewChange={setView}
         page={page}
       />
-      <h2 ref={navigation.resultsHeadingRef} tabIndex={-1} className="h4 mb-3">
+      <h2 ref={navigation.resultsHeadingRef} tabIndex={-1} className="sr-only">
         {intl.formatMessage(messages.resultsHeading)}
       </h2>
       {failure?.state === 'invalidPage' && (
@@ -77,7 +88,7 @@ export default function CatalogPage() {
         isFetching={catalog.isFetching}
         retry={retry}
       />
-      {page && page.results.length > 0 && <CatalogTable rows={page.results} view={view} />}
+      {page && page.results.length > 0 && <CatalogResults rows={page.results} view={view} />}
       {showPager && (
         <Pagination
           pageCount={pageCount}

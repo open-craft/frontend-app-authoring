@@ -4,6 +4,7 @@ import AdminWrapper from './AdminWrapper';
 import CatalogEntry from './CatalogEntry';
 import CatalogPage from './CatalogPage';
 import { getReusableConfigurationsUrl } from './data/api';
+import { getReusableLtiScopesUrl } from './data/scopePicker';
 
 jest.mock('@src/header', () => ({
   __esModule: true,
@@ -28,7 +29,6 @@ it('renders the top-level Studio chrome and hides the entry without probing when
     </AdminWrapper>,
   );
   expect(screen.getByText('Top-level Studio header')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'LTI Apps', level: 1 })).toBeInTheDocument();
   expect(screen.getByText('Catalog content')).toBeInTheDocument();
   expect(screen.getByText('Studio footer')).toBeInTheDocument();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
@@ -38,6 +38,7 @@ it('renders the top-level Studio chrome and hides the entry without probing when
 it('recovers the entry and the page from one shared transient failure', async () => {
   axiosMock.onGet(getReusableConfigurationsUrl()).replyOnce(500)
     .onGet(getReusableConfigurationsUrl()).reply(200, { count: 0, next: null, previous: null, results: [] });
+  axiosMock.onGet(getReusableLtiScopesUrl()).reply(200, { orgs: [], runs: [] });
   render(
     <>
       <CatalogEntry />
@@ -51,5 +52,6 @@ it('recovers the entry and the page from one shared transient failure', async ()
   await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('link', { name: 'LTI Apps' })).toHaveAttribute('href', '/lti/configurations');
   expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
-  expect(axiosMock.history.get).toHaveLength(2);
+  expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
+  expect(axiosMock.history.get.filter(request => request.url === getReusableConfigurationsUrl())).toHaveLength(2);
 });

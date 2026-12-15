@@ -15,7 +15,6 @@ export default function AdminWrapper({ children }: { children: ReactNode; }) {
       </Helmet>
       <Header isHiddenMainMenu />
       <Container as="main" size="xl" className="py-4">
-        <h1 className="mb-4">{intl.formatMessage(messages.title)}</h1>
         {children}
       </Container>
       <StudioFooterSlot />

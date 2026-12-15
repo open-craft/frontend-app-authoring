@@ -196,6 +196,136 @@ export default defineMessages({
     defaultMessage: 'Needs configuration',
     description: 'Configuration has no assigned context or protocol version; no edit action is offered.',
   },
+  scopeBreadcrumbLabel: {
+    id: 'reusable-lti.scopeBreadcrumbLabel',
+    defaultMessage: 'App scope',
+    description: 'Accessible label for the breadcrumb that selects the catalog scope.',
+  },
+  learningSite: {
+    id: 'reusable-lti.learningSite',
+    defaultMessage: 'Learning Site',
+    description: 'Root catalog scope showing every app accessible on the learning site.',
+  },
+  organizationScope: {
+    id: 'reusable-lti.organizationScope',
+    defaultMessage: 'Organization',
+    description: 'Accessible label for the organization scope breadcrumb picker.',
+  },
+  courseRunScope: {
+    id: 'reusable-lti.courseRunScope',
+    defaultMessage: 'Course run',
+    description: 'Accessible label for the course run scope breadcrumb picker.',
+  },
+  allOrganizations: {
+    id: 'reusable-lti.allOrganizations',
+    defaultMessage: 'All Orgs',
+    description: 'Breadcrumb option showing apps and course runs for every accessible organization.',
+  },
+  allCourseRuns: {
+    id: 'reusable-lti.allCourseRuns',
+    defaultMessage: 'All Course Runs',
+    description: 'Breadcrumb option clearing the selected course run while keeping the organization scope.',
+  },
+  browseAllCourseRuns: {
+    id: 'reusable-lti.browseAllCourseRuns',
+    defaultMessage: 'Browse all course runs…',
+    description: 'Course run menu item that opens the searchable Select Course Run dialog.',
+  },
+  selectCourseRunDialogTitle: {
+    id: 'reusable-lti.selectCourseRunDialogTitle',
+    defaultMessage: 'Select Course Run',
+    description: 'Title of the dialog used to browse and select a course run scope.',
+  },
+  searchCourseRuns: {
+    id: 'reusable-lti.searchCourseRuns',
+    defaultMessage: 'Search course runs',
+    description: 'Search field label inside the course run menu and picker dialog.',
+  },
+  noOrganizations: {
+    id: 'reusable-lti.noOrganizations',
+    defaultMessage: 'No organizations available.',
+    description: 'Empty state in the organization scope picker.',
+  },
+  noCourseRuns: {
+    id: 'reusable-lti.noCourseRuns',
+    defaultMessage: 'No course runs',
+    description: 'Empty or singleton course run breadcrumb label when no runs are accessible.',
+  },
+  noMatchingCourseRuns: {
+    id: 'reusable-lti.noMatchingCourseRuns',
+    defaultMessage: 'No matching course runs',
+    description: 'Empty state after searching or filtering the course run menu or dialog.',
+  },
+  courseRunCount: {
+    id: 'reusable-lti.courseRunCount',
+    defaultMessage: '{count, plural, one {# course run} other {# course runs}}',
+    description: 'Number of matching course runs shown in the Select Course Run dialog.',
+  },
+  toggleFullscreen: {
+    id: 'reusable-lti.toggleFullscreen',
+    defaultMessage: 'Toggle Fullscreen',
+    description: 'Accessible label for the dialog fullscreen toggle.',
+  },
+  closeDialog: {
+    id: 'reusable-lti.closeDialog',
+    defaultMessage: 'Close',
+    description: 'Accessible label for closing the Select Course Run dialog.',
+  },
+  cancel: {
+    id: 'reusable-lti.cancel',
+    defaultMessage: 'Cancel',
+    description: 'Button that closes the Select Course Run dialog without selecting a run.',
+  },
+  filterCourseRuns: {
+    id: 'reusable-lti.filterCourseRuns',
+    defaultMessage: 'Filter course runs',
+    description: 'Accessible label for the course run active/archived filter.',
+  },
+  sortCourseRuns: {
+    id: 'reusable-lti.sortCourseRuns',
+    defaultMessage: 'Sort course runs',
+    description: 'Accessible label for the course run sort menu.',
+  },
+  activeRuns: {
+    id: 'reusable-lti.activeRuns',
+    defaultMessage: 'Active',
+    description: 'Course run filter option for runs that have not ended.',
+  },
+  archivedRuns: {
+    id: 'reusable-lti.archivedRuns',
+    defaultMessage: 'Archived',
+    description: 'Course run filter option for ended course runs.',
+  },
+  sortNameAsc: {
+    id: 'reusable-lti.sortNameAsc',
+    defaultMessage: 'Name A-Z',
+    description: 'Course run sort option by name ascending.',
+  },
+  sortNameDesc: {
+    id: 'reusable-lti.sortNameDesc',
+    defaultMessage: 'Name Z-A',
+    description: 'Course run sort option by name descending.',
+  },
+  sortNewest: {
+    id: 'reusable-lti.sortNewest',
+    defaultMessage: 'Newest',
+    description: 'Course run sort option by most recent creation date.',
+  },
+  sortOldest: {
+    id: 'reusable-lti.sortOldest',
+    defaultMessage: 'Oldest',
+    description: 'Course run sort option by oldest creation date.',
+  },
+  loadingScopeOptions: {
+    id: 'reusable-lti.loadingScopeOptions',
+    defaultMessage: 'Loading options…',
+    description: 'Status inside a scope picker while options load.',
+  },
+  scopeOptionsError: {
+    id: 'reusable-lti.scopeOptionsError',
+    defaultMessage: 'Options could not be loaded.',
+    description: 'Error inside a scope picker when the picker request fails.',
+  },
   pagination: {
     id: 'reusable-lti.pagination',
     defaultMessage: 'Configuration pages',

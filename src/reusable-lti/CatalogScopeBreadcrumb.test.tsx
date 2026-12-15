@@ -1,0 +1,348 @@
+import { initializeMocks, render, screen, userEvent, waitFor, within } from '@src/testUtils';
+import { AdminWrapper, CatalogPage } from '.';
+import { getReusableConfigurationsUrl } from './data/api';
+import { getReusableLtiScopesUrl } from './data/scopePicker';
+import { row } from './data/api.mocks';
+
+jest.mock('@src/header', () => ({ __esModule: true, default: () => <header /> }));
+jest.mock('@edx/frontend-component-footer', () => ({ StudioFooterSlot: () => <footer /> }));
+
+let axiosMock: ReturnType<typeof initializeMocks>['axiosMock'];
+const url = () => getReusableConfigurationsUrl();
+const scopesUrl = () => getReusableLtiScopesUrl();
+
+const edxRun = {
+  course_key: 'course-v1:edX+CS101+2026',
+  org: 'edX',
+  course: 'CS101',
+  run: '2026',
+  display_name: 'Introduction to Programming',
+  is_active: true,
+  created: '2026-01-01T09:30:00Z',
+};
+const edxMathRun = {
+  course_key: 'course-v1:edX+MATH101+2026',
+  org: 'edX',
+  course: 'MATH101',
+  run: '2026',
+  display_name: 'Calculus I',
+  is_active: true,
+  created: '2026-02-01T09:30:00Z',
+};
+const mitRun = {
+  course_key: 'course-v1:MITx+BIO101+2026',
+  org: 'MITx',
+  course: 'BIO101',
+  run: '2026',
+  display_name: 'Biology Foundations',
+  is_active: true,
+  created: '2026-03-01T09:30:00Z',
+};
+
+beforeEach(() => {
+  ({ axiosMock } = initializeMocks());
+});
+
+it('scopes the catalog from the breadcrumb and restores parent scopes from cached queries', async () => {
+  const scopes = { orgs: ['edX', 'MITx'], runs: [edxRun, edxMathRun, mitRun] };
+  axiosMock.onGet(scopesUrl()).reply(200, scopes);
+  axiosMock.onGet(url()).reply(200, { count: 21, next: 'next', previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
+  const scopeRequests = () => axiosMock.history.get.filter(request => request.url === scopesUrl());
+  const lastCatalogParams = () => catalogRequests().at(-1)?.params;
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  const pageTitle = screen.getByRole('heading', { name: 'LTI Apps', level: 1 });
+  const heading = screen.getByRole('heading', { name: 'App results' });
+  expect(heading).toHaveClass('sr-only');
+  expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
+  expect(scopeNav).toHaveClass('pgn__breadcrumb');
+  expect(scopeNav.querySelector('ol')).toHaveClass('list-inline');
+  expect(scopeNav.querySelectorAll('li[role="presentation"]')).toHaveLength(2);
+  expect(scopeNav.compareDocumentPosition(pageTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(scopeRequests()).toHaveLength(1);
+  expect(scopeRequests()[0].params).toBeUndefined();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+  await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently Added/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
+  await waitFor(() => expect(catalogRequests()).toHaveLength(2));
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
+  await waitFor(() => expect(catalogRequests()).toHaveLength(3));
+  await userEvent.click(screen.getByRole('button', { name: /Filter apps: All Apps/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Org Level' }));
+  await waitFor(() => expect(catalogRequests()).toHaveLength(4));
+  await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
+  await waitFor(() => expect(catalogRequests()).toHaveLength(5));
+  expect(lastCatalogParams()).toMatchObject({ search: 'shared', context_type: 'organization', page: 2 });
+
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Organization' }));
+  expect(await screen.findByRole('menuitemradio', { name: 'edX' })).toBeInTheDocument();
+  expect(screen.getByRole('menuitemradio', { name: 'All Orgs' })).toHaveAttribute('aria-checked', 'true');
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'edX' }));
+  await waitFor(() => expect(catalogRequests()).toHaveLength(6));
+  expect(lastCatalogParams()).toMatchObject({
+    org: 'edX',
+    search: 'shared',
+    context_type: 'organization',
+    page: 1,
+  });
+  expect(lastCatalogParams()).not.toHaveProperty('ordering');
+  expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
+  expect(screen.getByRole('button', { name: /Sort by: Name A–Z/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeInTheDocument();
+  expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('edX');
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
+
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
+  expect(await screen.findByRole('menuitemradio', { name: 'Introduction to Programming' })).toBeInTheDocument();
+  expect(screen.queryByRole('menuitemradio', { name: 'Biology Foundations' })).not.toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search course runs' }), 'Programming');
+  expect(screen.queryByRole('menuitemradio', { name: 'Calculus I' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Introduction to Programming' }));
+  await waitFor(() => expect(catalogRequests()).toHaveLength(7));
+  expect(lastCatalogParams()).toMatchObject({
+    org: 'edX',
+    course_key: 'course-v1:edX+CS101+2026',
+    context_type: 'course',
+    search: 'shared',
+    page: 1,
+  });
+  expect(screen.getByRole('button', { name: /Filter apps: Course Level/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('Introduction to Programming');
+
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Organization' }));
+  await userEvent.click(await screen.findByRole('menuitemradio', { name: 'edX' }));
+  // The organization query was already cached, so restoring the parent scope reuses it.
+  expect(catalogRequests()).toHaveLength(7);
+  expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeEnabled();
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
+
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Learning Site' }));
+  expect(catalogRequests()).toHaveLength(7);
+  expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('All Orgs');
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
+  expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
+  expect(screen.getByRole('button', { name: /Sort by: Name A–Z/ })).toBeInTheDocument();
+});
+
+it('browses all course runs in a searchable fullscreen-toggle dialog and selects one', async () => {
+  axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX', 'MITx'], runs: [edxRun, edxMathRun, mitRun] });
+  axiosMock.onGet(url()).reply(200, { count: 1, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Select Course Run' });
+  expect(dialog).toHaveClass('pgn__modal-lg');
+  expect(within(dialog).getByRole('button', { name: /Introduction to Programming/ })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: /Biology Foundations/ })).toBeInTheDocument();
+  expect(within(dialog).getByText('3 course runs')).toBeInTheDocument();
+
+  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Search course runs' }), 'MITx');
+  expect(within(dialog).queryByRole('button', { name: /Introduction to Programming/ })).not.toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: /Biology Foundations/ })).toBeInTheDocument();
+  expect(within(dialog).getByText('1 course run')).toBeInTheDocument();
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Toggle Fullscreen' }));
+  expect(within(dialog).getByRole('button', { name: 'Toggle Fullscreen' })).toHaveAttribute('aria-pressed', 'true');
+  expect(dialog).toHaveClass('pgn__modal-fullscreen');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument();
+
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
+  const reopened = await screen.findByRole('dialog', { name: 'Select Course Run' });
+  expect(within(reopened).getByRole('button', { name: 'Toggle Fullscreen' })).toHaveAttribute('aria-pressed', 'false');
+  expect(reopened).not.toHaveClass('pgn__modal-fullscreen');
+  await userEvent.click(within(reopened).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument();
+
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
+  const picker = await screen.findByRole('dialog', { name: 'Select Course Run' });
+  await userEvent.type(within(picker).getByRole('searchbox', { name: 'Search course runs' }), 'Biology');
+  await userEvent.click(within(picker).getByRole('button', { name: /Biology Foundations/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument());
+  const catalogRequests = axiosMock.history.get.filter(request => request.url === url());
+  expect(catalogRequests.at(-1)?.params).toMatchObject({
+    org: 'MITx',
+    course_key: 'course-v1:MITx+BIO101+2026',
+    context_type: 'course',
+    page: 1,
+  });
+  expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('MITx');
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('Biology Foundations');
+});
+
+it('renders single-option scopes as plain text and keeps permission-trimmed options', async () => {
+  axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX'], runs: [edxRun] });
+  axiosMock.onGet(url()).reply(200, { count: 1, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  expect(await within(scopeNav).findByText('edX')).toBeInTheDocument();
+  expect(within(scopeNav).getByText('Introduction to Programming')).toBeInTheDocument();
+  expect(within(scopeNav).queryByRole('button', { name: 'Organization' })).not.toBeInTheDocument();
+  expect(within(scopeNav).queryByRole('button', { name: 'Course run' })).not.toBeInTheDocument();
+  expect(within(scopeNav).getByRole('button', { name: 'Learning Site' })).toBeInTheDocument();
+});
+
+it('retries loading scope options after the picker request fails', async () => {
+  axiosMock.onGet(scopesUrl()).replyOnce(500).onGet(scopesUrl()).reply(200, {
+    orgs: ['edX', 'MITx'],
+    runs: [edxRun],
+  });
+  axiosMock.onGet(url()).reply(200, { count: 1, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Organization' }));
+  expect(await screen.findByText('Options could not be loaded.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('menuitemradio', { name: 'edX' })).toBeInTheDocument();
+});
+
+it('filters by active or archived runs and sorts by name or creation date with undated runs last', async () => {
+  const alpha = {
+    ...edxRun,
+    course_key: 'course-v1:edX+ALPHA+2026',
+    course: 'ALPHA',
+    display_name: 'Alpha Course',
+    is_active: true,
+    created: null,
+  };
+  const beta = {
+    ...edxRun,
+    course_key: 'course-v1:edX+BETA+2026',
+    course: 'BETA',
+    display_name: 'Beta Course',
+    is_active: true,
+    created: '2026-02-01T10:00:00Z',
+  };
+  const gamma = {
+    ...edxRun,
+    course_key: 'course-v1:edX+GAMMA+2026',
+    course: 'GAMMA',
+    display_name: 'Gamma Course',
+    is_active: true,
+    created: '2026-01-01T10:00:00Z',
+  };
+  const archived = {
+    ...edxRun,
+    course_key: 'course-v1:edX+OLD+2025',
+    course: 'OLD',
+    display_name: 'Archived Course',
+    is_active: false,
+    created: '2025-12-01T10:00:00Z',
+  };
+  axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX', 'MITx'], runs: [alpha, beta, gamma, archived] });
+  axiosMock.onGet(url()).reply(200, { count: 1, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Select Course Run' });
+  const cardTitles = () =>
+    within(dialog)
+      .getAllByRole('button', { name: /Course/ })
+      .map(button => button.textContent?.match(/(Alpha|Beta|Gamma|Archived) Course/)?.[0]);
+
+  expect(within(dialog).getByRole('button', { name: 'Filter course runs: Active' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Sort course runs: Name A-Z' })).toBeInTheDocument();
+  expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']);
+  expect(within(dialog).getByText('3 course runs')).toBeInTheDocument();
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Filter course runs: Active' }));
+  expect(within(dialog).getByRole('menuitemradio', { name: 'Active' })).toHaveAttribute('aria-checked', 'true');
+  expect(within(dialog).getByRole('menuitemradio', { name: 'Archived' })).toHaveAttribute('aria-checked', 'false');
+  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Archived' }));
+  expect(cardTitles()).toEqual(['Archived Course']);
+  expect(within(dialog).getByText('1 course run')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Filter course runs: Archived' }));
+  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Active' }));
+  expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']);
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Name A-Z' }));
+  expect(within(dialog).getByRole('menuitemradio', { name: 'Name A-Z' })).toHaveAttribute('aria-checked', 'true');
+  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Newest' }));
+  expect(cardTitles()).toEqual(['Beta Course', 'Gamma Course', 'Alpha Course']);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Newest' }));
+  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Oldest' }));
+  expect(cardTitles()).toEqual(['Gamma Course', 'Beta Course', 'Alpha Course']);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Oldest' }));
+  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Name Z-A' }));
+  expect(cardTitles()).toEqual(['Gamma Course', 'Beta Course', 'Alpha Course']);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Name Z-A' }));
+  expect(within(dialog).getByRole('menuitemradio', { name: 'Oldest' })).toHaveAttribute('aria-checked', 'false');
+  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Name A-Z' }));
+  expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']);
+});
+
+it('keeps exactly one title below the Paragon breadcrumb while the catalog is loading', async () => {
+  let releaseCatalog = () => {};
+  const catalogGate = new Promise<void>(resolve => {
+    releaseCatalog = resolve;
+  });
+  axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX', 'MITx'], runs: [edxRun] });
+  axiosMock.onGet(url()).reply(async () => {
+    await catalogGate;
+    return [200, { count: 1, next: null, previous: null, results: [row] }];
+  });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  const scopeNav = await screen.findByRole('navigation', { name: 'App scope' });
+  const titles = screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 });
+  expect(titles).toHaveLength(1);
+  expect(scopeNav.compareDocumentPosition(titles[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  releaseCatalog();
+  await screen.findByRole('region', { name: 'App results' });
+  expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
+});
+
+it('keeps exactly one title below the breadcrumb on a no-access error', async () => {
+  axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX', 'MITx'], runs: [edxRun] });
+  axiosMock.onGet(url()).reply(403);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  const titles = screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 });
+  expect(titles).toHaveLength(1);
+  expect(scopeNav).toHaveClass('pgn__breadcrumb');
+  expect(scopeNav.compareDocumentPosition(titles[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

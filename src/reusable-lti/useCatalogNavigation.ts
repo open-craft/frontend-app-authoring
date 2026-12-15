@@ -1,6 +1,6 @@
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { debounce } from 'lodash';
-import { CatalogQuery } from './data/types';
+import { CatalogQuery, CatalogScope } from './data/types';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -9,6 +9,7 @@ type FilterFields = Pick<CatalogQuery, 'search' | 'contextType' | 'ordering'>;
 type CatalogNavigationState = {
   searchDraft: string;
   query: CatalogQuery;
+  scope: CatalogScope;
   count?: number;
 };
 
@@ -23,9 +24,23 @@ export type CatalogFilterControls = {
 /** The list frame opens on Recently Added; availability probes share this query so the catalog is fetched once. */
 export const DEFAULT_CATALOG_QUERY: CatalogQuery = { ordering: 'recent' };
 
+const INITIAL_SCOPE: CatalogScope = { kind: 'learning-site' };
+
 const INITIAL_STATE: CatalogNavigationState = {
   searchDraft: '',
   query: DEFAULT_CATALOG_QUERY,
+  scope: INITIAL_SCOPE,
+};
+
+const scopeQuery = (scope: CatalogScope): Pick<CatalogQuery, 'org' | 'courseKey'> => {
+  switch (scope.kind) {
+    case 'organization':
+      return { org: scope.organization.value, courseKey: undefined };
+    case 'course-run':
+      return { org: scope.organization.value, courseKey: scope.courseRun.value };
+    case 'learning-site':
+      return { org: undefined, courseKey: undefined };
+  }
 };
 
 const withAppliedFilters = (state: CatalogNavigationState, patch: Partial<FilterFields>): CatalogNavigationState => ({
@@ -98,8 +113,17 @@ export const useCatalogNavigation = () => {
 
   const clearFilters = () => {
     debouncedSearch.cancel();
-    setState(INITIAL_STATE);
+    setState(previous => ({ ...INITIAL_STATE, scope: previous.scope }));
     focusSearch();
+  };
+
+  const changeScope = (scope: CatalogScope) => {
+    setState(previous => ({
+      ...previous,
+      count: undefined,
+      scope,
+      query: { ...previous.query, page: 1 },
+    }));
   };
 
   const filters: CatalogFilterControls = {
@@ -111,11 +135,13 @@ export const useCatalogNavigation = () => {
   };
 
   return {
-    query: state.query,
+    query: { ...state.query, ...scopeQuery(state.scope) },
+    scope: state.scope,
     count: state.count,
     filters,
     resultsHeadingRef,
     changeFilters,
+    changeScope,
     selectPage,
     clearFilters,
   };

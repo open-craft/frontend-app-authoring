@@ -24,7 +24,9 @@ export function catalogParameters(query: CatalogQuery = {}) {
   const ordering = query.ordering ? NON_DEFAULT_ORDERING[query.ordering] : undefined;
   return {
     search: query.search || undefined,
-    context_type: query.contextType,
+    ...(query.org ? { org: query.org } : {}),
+    // An exact course run is always a course-level catalog, regardless of the saved level filter.
+    context_type: query.courseKey ? 'course' : query.contextType,
     version: query.version,
     course_key: query.courseKey,
     ...(ordering ? { ordering } : {}),
