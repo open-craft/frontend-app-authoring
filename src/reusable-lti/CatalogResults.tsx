@@ -1,11 +1,13 @@
-import { Card, CardGrid, Icon, Stack } from '@openedx/paragon';
-import { Extension } from '@openedx/paragon/icons';
+import { useId } from 'react';
+import { Card, CardGrid, Col, Icon, OverlayTrigger, Row, Stack, Tooltip } from '@openedx/paragon';
+import { EditCalendar, Extension } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogRow, CatalogView } from './data/types';
 import {
   accessLabel,
   contextIcon,
   contextLabel,
+  contextTooltip,
   nameLabel,
   shortConfigId,
   versionLabel,
@@ -36,16 +38,45 @@ function ConfigName({ row }: { row: CatalogRow; }) {
   );
 }
 
-function ContextLabel({ row, truncate = false }: { row: CatalogRow; truncate?: boolean; }) {
+const LIST_CONTEXT_LABEL_MAX_CHARS = 20;
+
+function truncateContextLabel(label: string): string {
+  const graphemes = Array.from(
+    new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(label),
+    ({ segment }) => segment,
+  );
+  if (graphemes.length <= LIST_CONTEXT_LABEL_MAX_CHARS) {
+    return label;
+  }
+  return `${graphemes.slice(0, LIST_CONTEXT_LABEL_MAX_CHARS).join('')}…`;
+}
+
+function ContextLabel({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   const intl = useIntl();
-  const label = contextLabel(row, intl);
+  const tooltipId = useId();
+  const fullLabel = contextLabel(row, intl);
+  const label = view === 'list' ? truncateContextLabel(fullLabel) : fullLabel;
+  const tooltip = contextTooltip(row, intl);
+  const isList = view === 'list';
   return (
-    <span className="d-flex align-items-start">
-      <Icon src={contextIcon(row)} size="sm" className="mr-2 mt-1 flex-shrink-0" />
-      <span className={truncate ? 'text-truncate' : undefined} title={label}>
-        {label}
+    <OverlayTrigger
+      placement={isList ? 'bottom' : 'top'}
+      overlay={<Tooltip id={tooltipId}>{tooltip}</Tooltip>}
+    >
+      <span
+        role="group"
+        aria-label={tooltip}
+        tabIndex={0}
+        className={isList ? 'd-flex align-items-center' : 'd-flex align-items-start'}
+      >
+        <Icon
+          src={contextIcon(row)}
+          size="sm"
+          className={isList ? 'mr-2 flex-shrink-0' : 'mr-2 mt-1 flex-shrink-0'}
+        />
+        <span className="text-truncate">{label}</span>
       </span>
-    </span>
+    </OverlayTrigger>
   );
 }
 
@@ -59,17 +90,24 @@ function VersionAndAccess({ row }: { row: CatalogRow; }) {
   );
 }
 
-function Timestamps({ row }: { row: CatalogRow; }) {
+function CreatedDate({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   const intl = useIntl();
+  const tooltipId = useId();
+  const label = intl.formatMessage(messages.createdAt);
   return (
-    <div>
-      <div className="small">
-        {intl.formatMessage(messages.updatedAt)}: {intl.formatDate(row.updatedAt)}
-      </div>
-      <div className="small text-muted">
-        {intl.formatMessage(messages.createdAt)}: {intl.formatDate(row.createdAt)}
-      </div>
-    </div>
+    <OverlayTrigger
+      placement="top"
+      overlay={<Tooltip id={tooltipId}>{label}</Tooltip>}
+    >
+      <span role="group" aria-label={label} tabIndex={0} className="d-flex align-items-center text-nowrap">
+        <Icon
+          src={EditCalendar}
+          size={view === 'list' ? 'md' : 'xs'}
+          className={view === 'list' ? 'mr-2 flex-shrink-0' : 'mr-1 flex-shrink-0'}
+        />
+        <span className={view === 'grid' ? 'small' : undefined}>{intl.formatDate(row.createdAt)}</span>
+      </span>
+    </OverlayTrigger>
   );
 }
 
@@ -78,28 +116,32 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
     return (
       <Card className="h-100">
         <Card.Section>
-          <Stack gap={3} className="flex-column flex-lg-row align-items-lg-center">
-            <div className="flex-grow-1">
+          <Row className="align-items-lg-center">
+            <Col xs={12} lg={5} className="mb-3 mb-lg-0">
               <ConfigName row={row} />
-            </div>
-            <div className="flex-grow-1 overflow-hidden">
-              <ContextLabel row={row} truncate />
-            </div>
-            <VersionAndAccess row={row} />
-            <Timestamps row={row} />
-          </Stack>
+            </Col>
+            <Col xs={12} lg={3} className="mb-3 mb-lg-0 overflow-hidden">
+              <ContextLabel row={row} view="list" />
+            </Col>
+            <Col xs={12} lg={2} className="mb-3 mb-lg-0">
+              <VersionAndAccess row={row} />
+            </Col>
+            <Col xs={12} lg={2}>
+              <CreatedDate row={row} view="list" />
+            </Col>
+          </Row>
         </Card.Section>
       </Card>
     );
   }
   return (
     <Card className="h-100">
-      <Card.Header title={<ConfigName row={row} />} subtitle={<ContextLabel row={row} truncate />} />
+      <Card.Header title={<ConfigName row={row} />} subtitle={<ContextLabel row={row} view="grid" />} />
       <Card.Section>
         <div className="mb-3">
           <VersionAndAccess row={row} />
         </div>
-        <Timestamps row={row} />
+        <CreatedDate row={row} view="grid" />
       </Card.Section>
     </Card>
   );

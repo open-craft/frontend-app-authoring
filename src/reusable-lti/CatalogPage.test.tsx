@@ -67,6 +67,7 @@ it('serves the default catalog from one request and keeps filters through paging
   const filteredName = (params: Record<string, string | number | undefined>) => {
     if (params.page === 2) { return 'Page two only'; }
     if (params.ordering === '-updated_at') { return 'Updated only'; }
+    if (params.status === 'active') { return 'Active only'; }
     if (params.context_type) { return 'Course context only'; }
     return 'Search only';
   };
@@ -99,7 +100,8 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /View details/ })).not.toBeInTheDocument();
-  expect(await screen.findByTitle(longCourseName)).toHaveTextContent(longCourseName);
+  expect(screen.getByRole('group', { name: `Configured for course: ${longCourseName}` }))
+    .toHaveTextContent(longCourseName);
   expect(catalogRequests()).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'List view' }));
   expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
@@ -109,20 +111,41 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(screen.getByRole('menuitemradio', { name: 'All Apps' })).toHaveAttribute('aria-checked', 'true');
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Course Level' }));
   expect(await screen.findByText('Course context only')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Filter status: All Status' }));
+  expect(screen.getByRole('menuitemradio', { name: 'All Status' })).toHaveAttribute('aria-checked', 'true');
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Active' }));
+  expect(await screen.findByText('Active only')).toBeInTheDocument();
+  expect(catalogRequests()).toHaveLength(4);
+  expect(catalogRequests()[3].params).toMatchObject({
+    search: 'shared',
+    context_type: 'course',
+    status: 'active',
+    page: 1,
+  });
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Recently Added/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
-  expect(catalogRequests()).toHaveLength(4);
-  expect(catalogRequests()[3].params).toMatchObject({ search: 'shared', context_type: 'course', page: 1 });
-  expect(catalogRequests()[3].params).not.toHaveProperty('ordering');
+  expect(catalogRequests()).toHaveLength(5);
+  expect(catalogRequests()[4].params).toMatchObject({
+    search: 'shared',
+    context_type: 'course',
+    status: 'active',
+    page: 1,
+  });
+  expect(catalogRequests()[4].params).not.toHaveProperty('ordering');
   await userEvent.click(screen.getAllByRole('button', { name: /Page 2/ })[0]);
   expect(await screen.findByText('Page two only')).toBeInTheDocument();
-  expect(catalogRequests()[4].params).toMatchObject({ search: 'shared', context_type: 'course', page: 2 });
-  expect(catalogRequests()[4].params).not.toHaveProperty('ordering');
+  expect(catalogRequests()[5].params).toMatchObject({
+    search: 'shared',
+    context_type: 'course',
+    status: 'active',
+    page: 2,
+  });
+  expect(catalogRequests()[5].params).not.toHaveProperty('ordering');
   expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 21');
   await userEvent.click(screen.getByRole('button', { name: /Sort by: Name A–Z/ }));
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Last updated' }));
   expect(await screen.findByText('Updated only')).toBeInTheDocument();
-  expect(catalogRequests()[5].params).toMatchObject({ ordering: '-updated_at', page: 1 });
+  expect(catalogRequests()[6].params).toMatchObject({ ordering: '-updated_at', status: 'active', page: 1 });
   expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 21');
   expect(axiosMock.history.post).toHaveLength(0);
   expect(axiosMock.history.patch).toHaveLength(0);
@@ -228,12 +251,20 @@ it('shows empty states and clears filters', async () => {
   );
   expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Filter status: All Status' }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Inactive' }));
+  expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
+  expect(axiosMock.history.get.at(-1)?.params).toMatchObject({ status: 'inactive', page: 1 });
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'missing');
+  await waitFor(() => {
+    expect(axiosMock.history.get.at(-1)?.params).toMatchObject({ search: 'missing', status: 'inactive', page: 1 });
+  });
   expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(await screen.findByText('No LTI apps yet.')).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('');
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Filter status: All Status' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
 });

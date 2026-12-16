@@ -115,21 +115,39 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
     page: 1,
   });
   expect(screen.getByRole('button', { name: /Filter apps: Course Level/ })).toBeDisabled();
+  const statusButton = screen.getByRole('button', { name: 'Filter status: All Status' });
+  expect(statusButton).toBeEnabled();
+  await userEvent.click(statusButton);
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Active' }));
+  await waitFor(() => expect(catalogRequests()).toHaveLength(8));
+  expect(lastCatalogParams()).toMatchObject({
+    org: 'edX',
+    course_key: 'course-v1:edX+CS101+2026',
+    context_type: 'course',
+    search: 'shared',
+    status: 'active',
+    page: 1,
+  });
+  await userEvent.click(screen.getByRole('button', { name: 'Filter status: Active' }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'All Status' }));
+  // The unfiltered course-run query was already cached, so returning to All Status reuses it.
+  expect(catalogRequests()).toHaveLength(8);
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('Introduction to Programming');
 
   await userEvent.click(within(scopeNav).getByRole('button', { name: 'Organization' }));
   await userEvent.click(await screen.findByRole('menuitemradio', { name: 'edX' }));
   // The organization query was already cached, so restoring the parent scope reuses it.
-  expect(catalogRequests()).toHaveLength(7);
+  expect(catalogRequests()).toHaveLength(8);
   expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeEnabled();
   expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
 
   await userEvent.click(within(scopeNav).getByRole('button', { name: 'Learning Site' }));
-  expect(catalogRequests()).toHaveLength(7);
+  expect(catalogRequests()).toHaveLength(8);
   expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('All Orgs');
   expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
   expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Filter status: All Status' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
   expect(screen.getByRole('button', { name: /Sort by: Name A–Z/ })).toBeInTheDocument();

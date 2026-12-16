@@ -1,4 +1,4 @@
-import { initializeMocks, render, screen } from '@src/testUtils';
+import { initializeMocks, render, screen, userEvent } from '@src/testUtils';
 import CatalogResults from './CatalogResults';
 import { CatalogRow } from './data/types';
 
@@ -7,7 +7,7 @@ const baseRow: CatalogRow = {
   name: 'Shared tool',
   version: 'lti_1p3',
   createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-02-02T00:00:00Z',
   canManage: false,
   deepLinkingEnabled: false,
   agsMode: 'declarative',
@@ -24,32 +24,50 @@ it('shows the app icon tile and a generic owner fallback without the raw course 
 
   expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Shared tool' })).toBeInTheDocument();
-  expect(screen.getByTitle('Course')).toHaveTextContent('Course');
+  expect(screen.getByRole('group', { name: 'Configured for course: Course' })).toHaveTextContent('Course');
   expect(screen.queryByText(/course-v1:/)).not.toBeInTheDocument();
   expect(container.querySelectorAll('.pgn__hstack svg')).toHaveLength(1);
 });
 
-it('uses the optional context name as the owner label in list and grid views', () => {
-  const row: CatalogRow = {
+it('uses the optional context name as the owner label in list and grid views', async () => {
+  const shortRow: CatalogRow = {
     ...baseRow,
-    context: { type: 'course', key: 'course-v1:Org+Course+Run', name: '  Introductory Course  ' },
+    context: { type: 'course', key: 'course-v1:Org+Course+Run', name: '  Introductory Courses  ' },
+  };
+  const longRow: CatalogRow = {
+    ...baseRow,
+    configId: '2e770d62-84b7-450a-b9fa-5f7426a190c2',
+    context: { type: 'course', key: 'course-v1:Org+Course+Run', name: '  Chemistry Fundamentals  ' },
   };
 
-  const { container, rerender } = render(<CatalogResults rows={[row]} view="list" />);
-  expect(screen.getByTitle('Introductory Course')).toHaveTextContent('Introductory Course');
+  const { container, rerender } = render(<CatalogResults rows={[shortRow, longRow]} view="list" />);
+  const shortOwner = screen.getByRole('group', { name: 'Configured for course: Introductory Courses' });
+  expect(shortOwner).toHaveTextContent('Introductory Courses');
+  expect(shortOwner).not.toHaveTextContent('…');
+  const longOwner = screen.getByRole('group', { name: 'Configured for course: Chemistry Fundamentals' });
+  expect(longOwner).toHaveTextContent('Chemistry Fundamenta…');
   expect(screen.queryByText('Course')).not.toBeInTheDocument();
 
-  rerender(<CatalogResults rows={[row]} view="grid" />);
-  expect(screen.getByTitle('Introductory Course')).toHaveTextContent('Introductory Course');
+  await userEvent.hover(longOwner);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Configured for course: Chemistry Fundamentals');
+
+  rerender(<CatalogResults rows={[longRow]} view="grid" />);
+  expect(screen.getByRole('group', { name: 'Configured for course: Chemistry Fundamentals' }))
+    .toHaveTextContent('Chemistry Fundamentals');
   expect(container.querySelectorAll('.pgn__hstack svg')).toHaveLength(1);
 });
 
 it('shows the app icon tile and owner fallback in grid view', () => {
-  const { container } = render(<CatalogResults rows={[baseRow]} view="grid" />);
+  const siteRow: CatalogRow = { ...baseRow, context: { type: 'site' } };
+  const { container, rerender } = render(<CatalogResults rows={[baseRow]} view="grid" />);
 
-  expect(screen.getByTitle('Course')).toHaveTextContent('Course');
+  expect(screen.getByRole('group', { name: 'Configured for course: Course' })).toHaveTextContent('Course');
   expect(screen.queryByText(/course-v1:/)).not.toBeInTheDocument();
   expect(container.querySelectorAll('.pgn__hstack svg')).toHaveLength(1);
+
+  rerender(<CatalogResults rows={[siteRow]} view="grid" />);
+  expect(screen.getByRole('group', { name: 'Configured for the whole site: Learning Site' }))
+    .toHaveTextContent('Site');
 });
 
 it('renders list view as responsive cards without data table headers', () => {
@@ -63,12 +81,15 @@ it('renders list view as responsive cards without data table headers', () => {
   expect(screen.queryByText('Dates')).not.toBeInTheDocument();
   expect(container.querySelector('.pgn__card-grid .col-12')).toBeInTheDocument();
   expect(container.querySelector('.col-sm-6')).not.toBeInTheDocument();
-  expect(container.querySelector('.pgn__vstack')).toHaveClass('flex-column', 'flex-lg-row');
+  expect(container.querySelector('.pgn__card-section .row')).toHaveClass('align-items-lg-center');
   expect(screen.getByText('(1e770d62)')).toBeInTheDocument();
   expect(screen.getByText('LTI 1.3')).toBeInTheDocument();
   expect(screen.getByText('Read only')).toBeInTheDocument();
-  expect(screen.getByText(/Updated:/)).toBeInTheDocument();
-  expect(screen.getByText(/Created:/)).toBeInTheDocument();
+  const createdDate = screen.getByRole('group', { name: 'Created on' });
+  expect(createdDate).toHaveTextContent('1/1/2026');
+  expect(screen.queryByText(/Created:/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Updated:/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/2\/2\/2026/)).not.toBeInTheDocument();
 });
 
 it('keeps the responsive card grid for grid view', () => {
@@ -78,4 +99,7 @@ it('keeps the responsive card grid for grid view', () => {
   expect(cardItem).toHaveClass('col-12', 'col-sm-6', 'col-md-4', 'col-lg-3');
   expect(container.querySelector('.pgn__card-header')).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  const createdDate = screen.getByRole('group', { name: 'Created on' });
+  expect(createdDate).toHaveTextContent('1/1/2026');
+  expect(screen.queryByText(/Updated:/)).not.toBeInTheDocument();
 });

@@ -4,7 +4,7 @@ import { CatalogQuery, CatalogScope } from './data/types';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
-type FilterFields = Pick<CatalogQuery, 'search' | 'contextType' | 'ordering'>;
+type FilterFields = Pick<CatalogQuery, 'search' | 'contextType' | 'status' | 'ordering'>;
 
 type CatalogNavigationState = {
   searchDraft: string;

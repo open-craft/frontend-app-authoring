@@ -55,6 +55,7 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
   const query: CatalogQuery = {
     search: 'tool',
     contextType: 'course',
+    status: 'active',
     version: 'lti_1p3',
     courseKey: 'course-v1:org+course+run',
     ordering: 'recent',
@@ -66,6 +67,7 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     params: {
       search: 'tool',
       context_type: 'course',
+      status: 'active',
       version: 'lti_1p3',
       course_key: query.courseKey,
       ordering: '-created_at',
@@ -84,6 +86,7 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
   axiosMock.onGet(url()).replyOnce(200, empty);
   expect(await getReusableConfigurations({ version: 'unknown' })).toEqual(empty);
   expect(axiosMock.history.get[1].params).toMatchObject({ version: 'unknown', page: 1 });
+  expect(axiosMock.history.get[1].params).not.toHaveProperty('status');
 });
 
 it('accepts a migrated null name', async () => {

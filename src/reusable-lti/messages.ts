@@ -66,6 +66,26 @@ export default defineMessages({
     defaultMessage: 'All Apps',
     description: 'Unfiltered app level option; includes site-scoped apps.',
   },
+  filterStatus: {
+    id: 'reusable-lti.filterStatus',
+    defaultMessage: 'Filter status',
+    description: 'Accessible label for the app lifecycle status filter.',
+  },
+  allStatus: {
+    id: 'reusable-lti.allStatus',
+    defaultMessage: 'All Status',
+    description: 'Unfiltered app lifecycle status option.',
+  },
+  activeStatus: {
+    id: 'reusable-lti.activeStatus',
+    defaultMessage: 'Active',
+    description: 'App lifecycle status option for active configurations.',
+  },
+  inactiveStatus: {
+    id: 'reusable-lti.inactiveStatus',
+    defaultMessage: 'Inactive',
+    description: 'App lifecycle status option for inactive configurations.',
+  },
   courseLevel: {
     id: 'reusable-lti.courseLevel',
     defaultMessage: 'Course Level',
@@ -161,10 +181,25 @@ export default defineMessages({
     defaultMessage: 'Context',
     description: 'Creation scope shown for a reusable configuration.',
   },
+  contextTooltipCourse: {
+    id: 'reusable-lti.contextTooltipCourse',
+    defaultMessage: 'Configured for course: {name}',
+    description: 'Tooltip for a course-scoped app; names the course it is configured for.',
+  },
+  contextTooltipOrganization: {
+    id: 'reusable-lti.contextTooltipOrganization',
+    defaultMessage: 'Configured for {name}',
+    description: 'Tooltip for an organization-scoped app; names the organization it is configured for.',
+  },
+  contextTooltipSite: {
+    id: 'reusable-lti.contextTooltipSite',
+    defaultMessage: 'Configured for the whole site: {name}',
+    description: 'Tooltip for a site-scoped app; names the site it is configured for.',
+  },
   createdAt: {
     id: 'reusable-lti.createdAt',
-    defaultMessage: 'Created',
-    description: 'Creation timestamp of a reusable configuration.',
+    defaultMessage: 'Created on',
+    description: 'Accessible label and tooltip for a configuration creation date shown without a visible label.',
   },
   updatedAt: {
     id: 'reusable-lti.updatedAt',

@@ -104,6 +104,7 @@ export interface UpdateConfigurationInput extends EditableConfiguration {
 export interface CatalogQuery {
   search?: string;
   contextType?: ConfigurationContext['type'];
+  status?: 'active' | 'inactive';
   version?: string;
   /** Organization scope filter, selected through the scope breadcrumb. */
   org?: string;

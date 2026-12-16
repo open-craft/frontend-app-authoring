@@ -53,7 +53,7 @@ export default function CatalogPage() {
   // A retryable failure keeps showing the results already loaded; a refusal or rejected query hides them.
   const resultsShown = !failure || failure.state === 'unavailable';
   const page = resultsShown ? catalog.data : undefined;
-  const hasActiveFilters = Boolean(navigation.query.search || navigation.query.contextType);
+  const hasActiveFilters = Boolean(navigation.query.search || navigation.query.contextType || navigation.query.status);
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
   const pageCount = Math.ceil((page?.count ?? navigation.count ?? 0) / CATALOG_PAGE_SIZE);
   const showPager = pageCount > 1 && resultsShown;

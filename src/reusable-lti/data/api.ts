@@ -27,6 +27,7 @@ export function catalogParameters(query: CatalogQuery = {}) {
     ...(query.org ? { org: query.org } : {}),
     // An exact course run is always a course-level catalog, regardless of the saved level filter.
     context_type: query.courseKey ? 'course' : query.contextType,
+    ...(query.status ? { status: query.status } : {}),
     version: query.version,
     course_key: query.courseKey,
     ...(ordering ? { ordering } : {}),

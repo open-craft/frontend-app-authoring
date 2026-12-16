@@ -1,6 +1,6 @@
 import { ComponentType } from 'react';
 import { Dropdown, Icon, IconButton, SearchField, Stack } from '@openedx/paragon';
-import { FilterList, GridView, ListView } from '@openedx/paragon/icons';
+import { FilterList, GridView, ImportExport, ListView } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogPage, CatalogQuery, CatalogView } from './data/types';
 import { CatalogFilterControls } from './useCatalogNavigation';
@@ -77,6 +77,11 @@ const CatalogFilters = ({
     { value: 'course', label: intl.formatMessage(messages.courseLevel) },
     { value: 'organization', label: intl.formatMessage(messages.orgLevel) },
   ];
+  const statusOptions: FilterOption[] = [
+    { value: '', label: intl.formatMessage(messages.allStatus) },
+    { value: 'active', label: intl.formatMessage(messages.activeStatus) },
+    { value: 'inactive', label: intl.formatMessage(messages.inactiveStatus) },
+  ];
   const sortOptions: FilterOption[] = [
     { value: 'recent', label: intl.formatMessage(messages.recent) },
     { value: 'name', label: intl.formatMessage(messages.nameAsc) },
@@ -84,6 +89,7 @@ const CatalogFilters = ({
   ];
   const contextLocked = Boolean(query.courseKey);
   const contextValue = contextLocked ? 'course' : (query.contextType ?? '');
+  const statusValue = query.status ?? '';
   const sortValue = query.ordering ?? 'recent';
   const shown = page?.results.length ?? 0;
 
@@ -91,7 +97,7 @@ const CatalogFilters = ({
     <>
       <Stack direction="horizontal" gap={3} className="flex-wrap align-items-center mb-3">
         <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center flex-grow-1">
-          <div ref={controls.searchFieldRef} className="flex-grow-1">
+          <div ref={controls.searchFieldRef}>
             <SearchField
               className="w-100"
               label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
@@ -111,6 +117,14 @@ const CatalogFilters = ({
             disabled={contextLocked}
             onSelect={value => onChange({ contextType: (value || undefined) as CatalogQuery['contextType'] })}
           />
+          <FilterDropdown
+            id="lti-status-filter"
+            label={intl.formatMessage(messages.filterStatus)}
+            selected={statusValue}
+            options={statusOptions}
+            icon={FilterList}
+            onSelect={value => onChange({ status: (value || undefined) as CatalogQuery['status'] })}
+          />
         </Stack>
         <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center justify-content-end ml-auto">
           {!!page?.count && (
@@ -123,6 +137,7 @@ const CatalogFilters = ({
             label={intl.formatMessage(messages.ordering)}
             selected={sortValue}
             options={sortOptions}
+            icon={ImportExport}
             size="sm"
             onSelect={value => onChange({ ordering: value as CatalogQuery['ordering'] })}
           />
