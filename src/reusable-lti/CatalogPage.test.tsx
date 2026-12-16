@@ -89,9 +89,8 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(within(results).getByRole('heading', { name: 'Shared app 0' })).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
-  expect(screen.getAllByText('Can manage')).toHaveLength(1);
-  expect(screen.getAllByText('Read only')).toHaveLength(18);
-  expect(screen.getAllByText('Needs configuration').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Can manage')).not.toBeInTheDocument();
+  expect(screen.queryByText('Read only')).not.toBeInTheDocument();
   const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
   expect(catalogRequests()).toHaveLength(1);
   // Recently Added is the list frame's default, so the first request states it rather than relying on the server.

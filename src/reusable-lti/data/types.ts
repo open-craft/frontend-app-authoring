@@ -9,6 +9,7 @@ export type ToolKeyMode = 'public_key' | 'keyset_url';
 export interface CatalogRow {
   configId: string;
   name: string | null;
+  description?: string | null;
   version: LtiVersion | null;
   createdAt: string;
   updatedAt: string;

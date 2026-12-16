@@ -50,11 +50,3 @@ export const contextTooltip = (row: CatalogRow, intl: IntlShape): string => {
     name: contextName(row) ?? intl.formatMessage(messages.learningSite),
   });
 };
-
-export const versionLabel = (row: CatalogRow, intl: IntlShape): string =>
-  row.version ? (row.version === 'lti_1p1' ? 'LTI 1.1' : 'LTI 1.3') : intl.formatMessage(messages.needsConfiguration);
-
-export const accessLabel = (row: CatalogRow, intl: IntlShape): string =>
-  intl.formatMessage(
-    messages[!row.context || !row.version ? 'needsConfiguration' : row.canManage ? 'canManage' : 'readOnly'],
-  );

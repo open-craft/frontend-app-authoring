@@ -206,25 +206,10 @@ export default defineMessages({
     defaultMessage: 'Updated',
     description: 'Last modification timestamp of a reusable configuration.',
   },
-  versionAccess: {
-    id: 'reusable-lti.versionAccess',
-    defaultMessage: 'Version and access',
-    description: 'Compact metadata column combining protocol version and management access.',
-  },
   dates: {
     id: 'reusable-lti.dates',
     defaultMessage: 'Dates',
     description: 'Compact metadata column combining created and updated timestamps.',
-  },
-  canManage: {
-    id: 'reusable-lti.canManage',
-    defaultMessage: 'Can manage',
-    description: 'The API allows management of this row; wizard actions ship separately.',
-  },
-  readOnly: {
-    id: 'reusable-lti.readOnly',
-    defaultMessage: 'Read only',
-    description: 'The API makes this configuration visible but does not permit management.',
   },
   needsConfiguration: {
     id: 'reusable-lti.needsConfiguration',

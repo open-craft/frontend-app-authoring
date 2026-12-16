@@ -50,7 +50,11 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     ...page,
     count: 3,
     next: 'next-page',
-    results: [row, { ...row, config_id: 'other', can_manage: true }, { ...row, version: null, context: null }],
+    results: [
+      { ...row, description: 'Described tool' },
+      { ...row, config_id: 'other', can_manage: true },
+      { ...row, version: null, context: null },
+    ],
   });
   const query: CatalogQuery = {
     search: 'tool',
@@ -78,8 +82,13 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     count: 3,
     next: 'next-page',
     previous: null,
-    results: [{ canManage: false }, { canManage: true }, { version: null, context: null, canManage: false }],
+    results: [
+      { canManage: false, description: 'Described tool' },
+      { canManage: true },
+      { version: null, context: null, canManage: false },
+    ],
   });
+  expect(result.results[1]).not.toHaveProperty('description');
 
   // An empty but valid page stays available, and an unknown version filter is forwarded verbatim.
   axiosMock.resetHandlers();
@@ -99,6 +108,7 @@ it.each([
   ['a non-object row', ['not a row']],
   ['a non-string id', [{ ...row, config_id: 42 }]],
   ['a non-string name', [{ ...row, name: 42 }]],
+  ['a non-string description', [{ ...row, description: 42 }]],
   ['an unknown context kind', [{ ...row, context: { type: 'school' } }]],
 ])('rejects catalog rows that cannot be rendered: %s', async (_label, results) => {
   axiosMock.onGet(url()).replyOnce(200, { ...page, results });

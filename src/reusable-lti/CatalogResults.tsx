@@ -1,16 +1,15 @@
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
+import classNames from 'classnames';
 import { Card, CardGrid, Col, Icon, OverlayTrigger, Row, Stack, Tooltip } from '@openedx/paragon';
 import { EditCalendar, Extension } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogRow, CatalogView } from './data/types';
 import {
-  accessLabel,
   contextIcon,
   contextLabel,
   contextTooltip,
   nameLabel,
   shortConfigId,
-  versionLabel,
 } from './ConfigurationMetadata';
 import messages from './messages';
 
@@ -18,24 +17,33 @@ function AppIconTile() {
   return (
     <Stack
       direction="horizontal"
-      className="align-items-center justify-content-center bg-white border rounded-lg p-2 flex-shrink-0"
+      className="align-items-center justify-content-center align-self-start bg-white border rounded-lg p-2 flex-shrink-0"
     >
       <Icon src={Extension} size="lg" />
     </Stack>
   );
 }
 
-function ConfigName({ row }: { row: CatalogRow; }) {
+function ConfigName({ row, children }: { row: CatalogRow; children?: ReactNode; }) {
   const intl = useIntl();
   return (
     <div className="d-flex align-items-start">
       <AppIconTile />
       <div className="ml-3 overflow-hidden">
-        <h3 className="h4 mb-0">{nameLabel(row, intl)}</h3>
+        <h3 className="h4 mb-0 text-break">{nameLabel(row, intl)}</h3>
         <div className="small text-muted">({shortConfigId(row)})</div>
+        {children}
       </div>
     </div>
   );
+}
+
+function AppDescription({ row, className }: { row: CatalogRow; className?: string; }) {
+  const description = row.description?.trim();
+  if (!description) {
+    return null;
+  }
+  return <p className={classNames('small mb-0', className)}>{description}</p>;
 }
 
 const LIST_CONTEXT_LABEL_MAX_CHARS = 20;
@@ -80,16 +88,6 @@ function ContextLabel({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   );
 }
 
-function VersionAndAccess({ row }: { row: CatalogRow; }) {
-  const intl = useIntl();
-  return (
-    <div>
-      <div className="small">{versionLabel(row, intl)}</div>
-      <div className="small text-muted">{accessLabel(row, intl)}</div>
-    </div>
-  );
-}
-
 function CreatedDate({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   const intl = useIntl();
   const tooltipId = useId();
@@ -117,14 +115,13 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
       <Card className="h-100">
         <Card.Section>
           <Row className="align-items-lg-center">
-            <Col xs={12} lg={5} className="mb-3 mb-lg-0">
-              <ConfigName row={row} />
+            <Col xs={12} lg={8} className="mb-3 mb-lg-0">
+              <ConfigName row={row}>
+                <AppDescription row={row} className="mt-1 text-truncate" />
+              </ConfigName>
             </Col>
-            <Col xs={12} lg={3} className="mb-3 mb-lg-0 overflow-hidden">
+            <Col xs={12} lg={2} className="mb-3 mb-lg-0 overflow-hidden">
               <ContextLabel row={row} view="list" />
-            </Col>
-            <Col xs={12} lg={2} className="mb-3 mb-lg-0">
-              <VersionAndAccess row={row} />
             </Col>
             <Col xs={12} lg={2}>
               <CreatedDate row={row} view="list" />
@@ -138,9 +135,7 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
     <Card className="h-100">
       <Card.Header title={<ConfigName row={row} />} subtitle={<ContextLabel row={row} view="grid" />} />
       <Card.Section>
-        <div className="mb-3">
-          <VersionAndAccess row={row} />
-        </div>
+        <AppDescription row={row} className="mb-3" />
         <CreatedDate row={row} view="grid" />
       </Card.Section>
     </Card>
