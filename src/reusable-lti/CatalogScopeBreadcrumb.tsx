@@ -53,7 +53,7 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
       <Dropdown.Toggle
         id="lti-organization-scope-picker"
         variant="link"
-        className="p-0 align-baseline text-primary-700"
+        className="p-0 align-baseline text-primary-700 mr-2"
         aria-label={intl.formatMessage(messages.organizationScope)}
       >
         {selected ?? intl.formatMessage(messages.allOrganizations)}
@@ -257,7 +257,7 @@ export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
       content: (
         <Button
           variant="link"
-          className="p-0 align-baseline text-primary-700"
+          className="p-0 align-baseline text-primary-700 mr-2"
           aria-current={scope.kind === 'learning-site' ? 'page' : undefined}
           onClick={() => onChangeScope({ kind: 'learning-site' })}
         >

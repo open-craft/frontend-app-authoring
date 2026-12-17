@@ -44,7 +44,7 @@ function AppDescription({ row, className }: { row: CatalogRow; className?: strin
   if (!description) {
     return null;
   }
-  return <p className={classNames('small mb-0', className)}>{description}</p>;
+  return <p className={classNames('small mb-0 text-wrap', className)}>{description}</p>;
 }
 
 const LIST_CONTEXT_LABEL_MAX_CHARS = 20;
