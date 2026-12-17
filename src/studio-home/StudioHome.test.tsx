@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react';
 import { getConfig, setConfig } from '@edx/frontend-platform';
 import { mockWaffleFlags } from '@src/data/apiHooks.mock';
 import { useUserPermissions } from '@src/authz/data/apiHooks';
@@ -7,6 +8,7 @@ import {
   render,
   screen,
   initializeMocks,
+  userEvent,
   waitFor,
   within,
 } from '@src/testUtils';
@@ -24,6 +26,31 @@ const {
 
 jest.mock('@src/authz/data/apiHooks', () => ({
   useUserPermissions: jest.fn(),
+}));
+
+jest.mock('@edx/frontend-component-header', () => ({
+  StudioHeader: ({
+    isHiddenMainMenu,
+    mainMenuDropdowns,
+  }: {
+    isHiddenMainMenu?: boolean;
+    mainMenuDropdowns?: {
+      id: string;
+      buttonTitle: ReactNode;
+      items: { href: string; title: ReactNode; }[];
+    }[];
+  }) => (
+    isHiddenMainMenu ? null : (
+      <nav aria-label="Main">
+        {mainMenuDropdowns?.map(dropdown => (
+          <div key={dropdown.id}>
+            <button type="button">{dropdown.buttonTitle}</button>
+            {dropdown.items.map(item => <a key={item.href} href={item.href}>{item.title}</a>)}
+          </div>
+        ))}
+      </nav>
+    )
+  ),
 }));
 
 let axiosMock;
@@ -356,46 +383,34 @@ describe('<StudioHome />', () => {
     });
 
     describe('LTI Apps entry', () => {
-      const availableCatalog = { count: 0, next: null, previous: null, results: [] };
-
       afterEach(() => {
         setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'false' });
       });
 
-      it('appears alongside the create actions when the flag is on', async () => {
+      it('opens LTI Apps only through the shared Tools menu when the flag is on', async () => {
         setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
-        axiosMock.onGet(getReusableConfigurationsUrl()).reply(200, availableCatalog);
         mockStudioHomeData({ courseCreatorStatus: COURSE_CREATOR_STATES.granted });
 
         renderComponent();
         const header = await getHeaderElement();
-        expect(await within(header).findByRole('link', { name: 'LTI Apps' })).toHaveAttribute(
-          'href',
-          '/lti/configurations',
-        );
         expect(within(header).getByRole('button', { name: 'New course' })).toBeInTheDocument();
-        expect(within(header).getByRole('link', { name: 'New library' })).toBeInTheDocument();
+        expect(within(header).queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
+
+        const mainNav = screen.getByRole('navigation', { name: 'Main' });
+        await userEvent.click(within(mainNav).getByRole('button', { name: 'Tools' }));
+        const toolsLinks = within(mainNav).getAllByRole('link');
+        expect(toolsLinks).toHaveLength(1);
+        expect(toolsLinks[0]).toHaveTextContent('LTI Apps');
+        expect(toolsLinks[0]).toHaveAttribute('href', '/lti/configurations');
+        expect(within(mainNav).queryByRole('link', { name: /Roles and Permissions/ })).not.toBeInTheDocument();
+        expect(axiosMock.history.get.filter(request => request.url === getReusableConfigurationsUrl())).toHaveLength(0);
       });
 
-      it('is not gated by the create-course or create-library permissions', async () => {
-        setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
-        axiosMock.onGet(getReusableConfigurationsUrl()).reply(200, availableCatalog);
-        mockStudioHomeData({
-          courseCreatorStatus: COURSE_CREATOR_STATES.pending,
-          librariesV2Enabled: false,
-        });
-
-        renderComponent();
-        const header = await getHeaderElement();
-        expect(await within(header).findByRole('link', { name: 'LTI Apps' })).toBeInTheDocument();
-        expect(within(header).queryByRole('button', { name: 'New course' })).not.toBeInTheDocument();
-        expect(within(header).queryByRole('link', { name: 'New library' })).not.toBeInTheDocument();
-      });
-
-      it('is absent and makes no catalog request when the flag is off', () => {
+      it('hides the Tools menu and makes no catalog request when the flag is off', () => {
         setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'false' });
 
         renderComponent();
+        expect(screen.queryByRole('button', { name: 'Tools' })).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
         expect(axiosMock.history.get.filter(request => request.url === getReusableConfigurationsUrl())).toHaveLength(0);
       });

@@ -8,12 +8,24 @@ import {
   useContentMenuItems,
   useLibrarySettingsMenuItems,
   useLibraryToolsMenuItems,
+  useReusableLtiMenuItems,
   useSettingMenuItems,
   useToolsMenuItems,
 } from './hooks';
 import messages from './messages';
 
 type ContainerPropsType = Omit<React.ComponentProps<typeof Container>, 'children'>;
+
+type HeaderMenuItem = {
+  href: string;
+  title: React.ReactNode;
+};
+
+type MainMenuDropdown = {
+  id: string;
+  buttonTitle: React.ReactNode;
+  items: HeaderMenuItem[];
+};
 
 interface HeaderProps {
   contextId?: string;
@@ -47,8 +59,32 @@ const Header = ({
   const toolsMenuItems = useToolsMenuItems(contextId);
   const libraryToolsMenuItems = useLibraryToolsMenuItems(contextId);
   const libraryToolsSettingsItems = useLibrarySettingsMenuItems(contextId, readOnly);
-  let mainMenuDropdowns = !isLibrary ?
-    [
+  const reusableLtiMenuItems = useReusableLtiMenuItems();
+
+  const toolsDropdown = (items: HeaderMenuItem[]): MainMenuDropdown => ({
+    id: `${intl.formatMessage(messages['header.links.tools'])}-dropdown-menu`,
+    buttonTitle: intl.formatMessage(messages['header.links.tools']),
+    items,
+  });
+
+  let mainMenuDropdowns: MainMenuDropdown[];
+  if (isHiddenMainMenu) {
+    mainMenuDropdowns = reusableLtiMenuItems.length ? [toolsDropdown(reusableLtiMenuItems)] : [];
+  } else if (isLibrary) {
+    mainMenuDropdowns = [toolsDropdown([...libraryToolsMenuItems, ...reusableLtiMenuItems])];
+    // Include settings menu only if user is allowed to see them.
+    if (libraryToolsSettingsItems.length > 0) {
+      mainMenuDropdowns = [
+        {
+          id: `${intl.formatMessage(messages['header.links.settings'])}-dropdown-menu`,
+          buttonTitle: intl.formatMessage(messages['header.links.settings']),
+          items: libraryToolsSettingsItems,
+        },
+        ...mainMenuDropdowns,
+      ];
+    }
+  } else {
+    mainMenuDropdowns = [
       {
         id: `${intl.formatMessage(messages['header.links.content'])}-dropdown-menu`,
         buttonTitle: intl.formatMessage(messages['header.links.content']),
@@ -59,27 +95,7 @@ const Header = ({
         buttonTitle: intl.formatMessage(messages['header.links.settings']),
         items: settingMenuItems,
       },
-      {
-        id: `${intl.formatMessage(messages['header.links.tools'])}-dropdown-menu`,
-        buttonTitle: intl.formatMessage(messages['header.links.tools']),
-        items: toolsMenuItems,
-      },
-    ] :
-    [{
-      id: `${intl.formatMessage(messages['header.links.tools'])}-dropdown-menu`,
-      buttonTitle: intl.formatMessage(messages['header.links.tools']),
-      items: libraryToolsMenuItems,
-    }];
-
-  // Include settings menu only if user is allowed to see them.
-  if (isLibrary && libraryToolsSettingsItems.length > 0) {
-    mainMenuDropdowns = [
-      {
-        id: `${intl.formatMessage(messages['header.links.settings'])}-dropdown-menu`,
-        buttonTitle: intl.formatMessage(messages['header.links.settings']),
-        items: libraryToolsSettingsItems,
-      },
-      ...mainMenuDropdowns,
+      toolsDropdown([...toolsMenuItems, ...reusableLtiMenuItems]),
     ];
   }
 
@@ -93,13 +109,15 @@ const Header = ({
     return `/course/${contextId}`;
   };
 
+  const shouldHideMainMenu = isHiddenMainMenu && mainMenuDropdowns.length === 0;
+
   return (
     <>
       <StudioHeader
         org={org}
         number={number}
         title={title}
-        isHiddenMainMenu={isHiddenMainMenu}
+        isHiddenMainMenu={shouldHideMainMenu}
         mainMenuDropdowns={mainMenuDropdowns}
         outlineLink={getOutlineLink()}
         searchButtonAction={meiliSearchEnabled ? openSearchModal : undefined}

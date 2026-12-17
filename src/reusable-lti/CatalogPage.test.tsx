@@ -17,7 +17,7 @@ import {
 } from '@src/generic/studio-login-redirect';
 import { reusableLtiQueryKeys } from './data/apiHooks';
 import { DEFAULT_CATALOG_QUERY } from './useCatalogNavigation';
-import { AdminWrapper, CatalogEntry, CatalogPage } from '.';
+import { AdminWrapper, CatalogPage } from '.';
 import { getReusableConfigurationsUrl } from './data/api';
 import { getReusableLtiScopesUrl } from './data/scopePicker';
 import { empty, page, row } from './data/api.mocks';
@@ -568,16 +568,13 @@ it.each([
   [404, 'not available on this site'],
   [401, 'do not have access'],
   [403, 'do not have access'],
-])('shows honest direct-URL copy for %s without an entry or catalog', async (status, copy) => {
+])('shows honest direct-URL copy for %s without catalog results', async (status, copy) => {
   setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
   axiosMock.onGet(url()).reply(status);
   render(
-    <>
-      <CatalogEntry />
-      <AdminWrapper>
-        <CatalogPage />
-      </AdminWrapper>
-    </>,
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
   );
   expect(await screen.findByText(new RegExp(String(copy)))).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();

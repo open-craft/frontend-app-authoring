@@ -76,12 +76,15 @@ function ContextLabel({ row, view }: { row: CatalogRow; view: CatalogView; }) {
         role="group"
         aria-label={tooltip}
         tabIndex={0}
-        className={isList ? 'd-flex align-items-center' : 'd-flex align-items-start'}
+        className={classNames(
+          'd-flex align-items-center',
+          view === 'grid' && 'pgn__card-footer-text vertical overflow-hidden',
+        )}
       >
         <Icon
           src={contextIcon(row)}
           size="sm"
-          className={isList ? 'mr-2 flex-shrink-0' : 'mr-2 mt-1 flex-shrink-0'}
+          className="mr-2 flex-shrink-0"
         />
         <span className="text-truncate">{label}</span>
       </span>
@@ -124,7 +127,7 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
             <Col xs={12} lg={2} className="mb-3 mb-lg-0 overflow-hidden">
               <ContextLabel row={row} view="list" />
             </Col>
-            <Col xs={12} lg={2}>
+            <Col className="mb-0" xs={12} lg={2}>
               <CreatedDate row={row} view="list" />
             </Col>
           </Row>
@@ -134,11 +137,14 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   }
   return (
     <Card className="h-100">
-      <Card.Header title={<ConfigName row={row} />} subtitle={<ContextLabel row={row} view="grid" />} />
+      <Card.Header title={<ConfigName row={row} />} />
       <Card.Section>
         <AppDescription row={row} className="mb-3" />
-        <CreatedDate row={row} view="grid" />
       </Card.Section>
+      <Card.Footer>
+        <ContextLabel row={row} view="grid" />
+        <CreatedDate row={row} view="grid" />
+      </Card.Footer>
     </Card>
   );
 }

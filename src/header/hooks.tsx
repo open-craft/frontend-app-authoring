@@ -12,6 +12,8 @@ import { LibQueryParamKeys } from '@src/library-authoring/routes';
 import { useCourseUserPermissions } from '@src/authz/hooks';
 import * as permissionHelpers from '@src/authz/permissionHelpers';
 import { getAdminConsoleScopeUrl, isAdminConsoleEnabled } from '@src/authz/urls';
+import { REUSABLE_LTI_PATH } from '@src/reusable-lti/routes';
+import reusableLtiMessages from '@src/reusable-lti/messages';
 import messages from './messages';
 
 export const useContentMenuItems = (courseId: string) => {
@@ -147,6 +149,17 @@ export const useSettingMenuItems = (courseId: string) => {
     });
   }
   return items;
+};
+
+export const useReusableLtiMenuItems = () => {
+  const intl = useIntl();
+  if (getConfig().ENABLE_REUSABLE_LTI_CONFIGURATIONS !== 'true') {
+    return [];
+  }
+  return [{
+    href: REUSABLE_LTI_PATH,
+    title: intl.formatMessage(reusableLtiMessages.title),
+  }];
 };
 
 export const useToolsMenuItems = (courseId: string) => {

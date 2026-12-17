@@ -57,8 +57,10 @@ it('uses the optional context name as the owner label in list and grid views', a
   expect(await screen.findByRole('tooltip')).toHaveTextContent('Configured for course: Chemistry Fundamentals');
 
   rerender(<CatalogResults rows={[longRow]} view="grid" />);
-  expect(screen.getByRole('group', { name: 'Configured for course: Chemistry Fundamentals' }))
-    .toHaveTextContent('Chemistry Fundamentals');
+  const gridOwner = screen.getByRole('group', { name: 'Configured for course: Chemistry Fundamentals' });
+  expect(gridOwner).toHaveTextContent('Chemistry Fundamentals');
+  expect(gridOwner).toHaveClass('pgn__card-footer-text', 'vertical', 'overflow-hidden');
+  expect(gridOwner.parentElement).toHaveClass('pgn__card-footer', 'vertical');
   expect(container.querySelectorAll('.pgn__hstack svg')).toHaveLength(1);
 });
 

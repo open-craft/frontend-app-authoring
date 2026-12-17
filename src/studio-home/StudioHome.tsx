@@ -30,7 +30,6 @@ import messages from './messages';
 import { useStudioHome } from './hooks';
 import AlertMessage from '../generic/alert-message';
 import { CourseListProvider } from './tabs-section/courses-tab/CourseListContext';
-import { CatalogEntry } from '../reusable-lti';
 
 const StudioHomePage = () => {
   const intl = useIntl();
@@ -132,8 +131,6 @@ const StudioHomePage = () => {
         </Button>,
       );
     }
-
-    headerButtons.push(<CatalogEntry />);
 
     return headerButtons;
   }, [
