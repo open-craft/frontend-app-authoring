@@ -1,6 +1,6 @@
 import { type ReactNode, useId } from 'react';
 import classNames from 'classnames';
-import { Card, CardGrid, Col, Icon, OverlayTrigger, Row, Stack, Tooltip } from '@openedx/paragon';
+import { Badge, Card, CardGrid, Col, Icon, OverlayTrigger, Row, Stack, Tooltip } from '@openedx/paragon';
 import { EditCalendar, Extension } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogRow, CatalogView } from './data/types';
@@ -25,12 +25,17 @@ function AppIconTile() {
   );
 }
 
-function ConfigName({ row, children }: { row: CatalogRow; children?: ReactNode; }) {
+function ConfigName({ row, view, children }: { row: CatalogRow; view: CatalogView; children?: ReactNode; }) {
   const intl = useIntl();
   return (
-    <div className="d-flex align-items-start">
+    <div className={classNames('d-flex', view === 'list' ? 'align-items-center' : 'align-items-start')}>
       <AppIconTile />
-      <div className="ml-3 overflow-hidden">
+      <div
+        className={classNames(
+          'ml-3 overflow-hidden d-flex flex-column justify-content-center flex-grow-1',
+          view === 'grid' && 'align-self-stretch',
+        )}
+      >
         <h3 className="h4 mb-0 text-break">{nameLabel(row, intl)}</h3>
         {shouldShowConfigId(row) && <div className="small text-muted">({shortConfigId(row)})</div>}
         {children}
@@ -95,6 +100,9 @@ function ContextLabel({ row, view }: { row: CatalogRow; view: CatalogView; }) {
 function CreatedDate({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   const intl = useIntl();
   const tooltipId = useId();
+  if (!row.isActive) {
+    return <Badge variant="warning">{intl.formatMessage(messages.inactiveStatus)}</Badge>;
+  }
   const label = intl.formatMessage(messages.createdAt);
   return (
     <OverlayTrigger
@@ -120,7 +128,7 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
         <Card.Section>
           <Row className="align-items-lg-center">
             <Col xs={12} lg={8} className="mb-3 mb-lg-0">
-              <ConfigName row={row}>
+              <ConfigName row={row} view="list">
                 <AppDescription row={row} className="mt-1 text-truncate" />
               </ConfigName>
             </Col>
@@ -137,7 +145,7 @@ function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   }
   return (
     <Card className="h-100">
-      <Card.Header title={<ConfigName row={row} />} />
+      <Card.Header title={<ConfigName row={row} view="grid" />} />
       <Card.Section>
         <AppDescription row={row} className="mb-3" />
       </Card.Section>

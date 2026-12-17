@@ -10,6 +10,7 @@ export interface CatalogRow {
   configId: string;
   name: string | null;
   nameDuplicate: boolean;
+  isActive: boolean;
   description?: string | null;
   version: LtiVersion | null;
   createdAt: string;

@@ -2,6 +2,7 @@ export const row = {
   config_id: '1e770d62-84b7-450a-b9fa-5f7426a190c1',
   name: 'Shared tool',
   name_duplicate: false,
+  is_active: true,
   version: 'lti_1p3',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',

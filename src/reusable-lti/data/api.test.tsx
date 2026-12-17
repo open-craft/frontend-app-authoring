@@ -48,12 +48,15 @@ afterEach(() => {
 it('maps filters, pagination and ordering; preserves each row’s authority and unassigned rows', async () => {
   axiosMock.onGet(url()).reply(200, {
     ...page,
-    count: 3,
+    count: 6,
     next: 'next-page',
     results: [
       { ...row, description: 'Described tool' },
       { ...row, config_id: 'other', can_manage: true },
-      { ...row, version: null, context: null },
+      { ...row, config_id: 'unassigned', version: null, context: null },
+      { ...row, config_id: 'unnamed', name: null },
+      { ...row, config_id: 'duplicate', name_duplicate: true },
+      { ...row, config_id: 'inactive', is_active: false },
     ],
   });
   const query: CatalogQuery = {
@@ -79,16 +82,22 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     },
   });
   expect(result).toMatchObject({
-    count: 3,
+    count: 6,
     next: 'next-page',
     previous: null,
     results: [
-      { canManage: false, description: 'Described tool' },
+      { canManage: false, description: 'Described tool', isActive: true, nameDuplicate: false },
       { canManage: true },
       { version: null, context: null, canManage: false },
+      { name: null },
+      { nameDuplicate: true },
+      { isActive: false },
     ],
   });
   expect(result.results[1]).not.toHaveProperty('description');
+  expect(result.results[3].name).toBeNull();
+  expect(result.results[4].nameDuplicate).toBe(true);
+  expect(result.results[5].isActive).toBe(false);
 
   // An empty but valid page stays available, and an unknown version filter is forwarded verbatim.
   axiosMock.resetHandlers();
@@ -98,29 +107,15 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
   expect(axiosMock.history.get[1].params).not.toHaveProperty('status');
 });
 
-it('accepts a migrated null name', async () => {
-  axiosMock.onGet(url()).replyOnce(200, { ...page, results: [{ ...row, name: null }] });
-  expect(await getReusableConfigurations()).toMatchObject({ results: [{ configId: row.config_id, name: null }] });
-});
-
-it('maps duplicate-name metadata', async () => {
-  axiosMock.onGet(url()).replyOnce(200, {
-    ...page,
-    results: [
-      { ...row, name_duplicate: true },
-      { ...row, config_id: 'other', name_duplicate: false },
-    ],
-  });
-  const result = await getReusableConfigurations();
-  expect(result.results[0].nameDuplicate).toBe(true);
-  expect(result.results[1].nameDuplicate).toBe(false);
-});
-
-it('rejects a catalog row missing name_duplicate', async () => {
+it('rejects a catalog row missing name_duplicate or is_active', async () => {
   const missingNameDuplicate = { ...row } as Partial<typeof row>;
   delete missingNameDuplicate.name_duplicate;
-  axiosMock.onGet(url()).replyOnce(200, { ...page, results: [missingNameDuplicate] });
-  await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
+  const missingIsActive = { ...row } as Partial<typeof row>;
+  delete missingIsActive.is_active;
+  for (const incompleteRow of [missingNameDuplicate, missingIsActive]) {
+    axiosMock.onGet(url()).replyOnce(200, { ...page, results: [incompleteRow] });
+    await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
+  }
 });
 
 it.each([
@@ -129,6 +124,7 @@ it.each([
   ['a non-string id', [{ ...row, config_id: 42 }]],
   ['a non-string name', [{ ...row, name: 42 }]],
   ['a non-boolean name_duplicate', [{ ...row, name_duplicate: 'yes' }]],
+  ['a non-boolean is_active', [{ ...row, is_active: 'yes' }]],
   ['a non-string description', [{ ...row, description: 42 }]],
   ['an unknown context kind', [{ ...row, context: { type: 'school' } }]],
 ])('rejects catalog rows that cannot be rendered: %s', async (_label, results) => {
