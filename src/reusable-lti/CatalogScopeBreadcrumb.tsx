@@ -53,7 +53,7 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
       <Dropdown.Toggle
         id="lti-organization-scope-picker"
         variant="link"
-        className="p-0 align-baseline"
+        className="p-0 align-baseline text-primary-700"
         aria-label={intl.formatMessage(messages.organizationScope)}
       >
         {selected ?? intl.formatMessage(messages.allOrganizations)}
@@ -142,7 +142,7 @@ function CourseRunScopePicker(
       <Dropdown.Toggle
         id="lti-course-run-scope-picker"
         variant="link"
-        className="p-0 align-baseline"
+        className="p-0 align-baseline text-primary-700"
         aria-label={intl.formatMessage(messages.courseRunScope)}
         aria-current={selectedRun ? 'page' : undefined}
       >
@@ -228,7 +228,6 @@ export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
   const selectedOrg = scope.kind === 'learning-site' ? undefined : scope.organization.value;
   const selectedRun = scope.kind === 'course-run' ? scope.courseRun : undefined;
   const learningSiteLabel = intl.formatMessage(messages.learningSite);
-  const parentLinkClass = 'p-0 align-baseline';
 
   const selectRun = (run: CourseRunScopeOption) => {
     onChangeScope({
@@ -258,7 +257,7 @@ export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
       content: (
         <Button
           variant="link"
-          className={parentLinkClass}
+          className="p-0 align-baseline text-primary-700"
           aria-current={scope.kind === 'learning-site' ? 'page' : undefined}
           onClick={() => onChangeScope({ kind: 'learning-site' })}
         >

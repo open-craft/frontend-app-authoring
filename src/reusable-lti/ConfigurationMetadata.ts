@@ -5,6 +5,8 @@ import messages from './messages';
 
 export const shortConfigId = (row: CatalogRow): string => row.configId.slice(0, 8);
 
+export const shouldShowConfigId = (row: CatalogRow): boolean => !row.name?.trim() || row.nameDuplicate;
+
 export const nameLabel = (row: CatalogRow, intl: IntlShape): string => {
   const name = row.name ?? '';
   return name.trim() ? name : intl.formatMessage(messages.unnamedConfiguration);

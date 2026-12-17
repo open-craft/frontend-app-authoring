@@ -10,6 +10,7 @@ import {
   contextTooltip,
   nameLabel,
   shortConfigId,
+  shouldShowConfigId,
 } from './ConfigurationMetadata';
 import messages from './messages';
 
@@ -31,7 +32,7 @@ function ConfigName({ row, children }: { row: CatalogRow; children?: ReactNode; 
       <AppIconTile />
       <div className="ml-3 overflow-hidden">
         <h3 className="h4 mb-0 text-break">{nameLabel(row, intl)}</h3>
-        <div className="small text-muted">({shortConfigId(row)})</div>
+        {shouldShowConfigId(row) && <div className="small text-muted">({shortConfigId(row)})</div>}
         {children}
       </div>
     </div>

@@ -103,11 +103,32 @@ it('accepts a migrated null name', async () => {
   expect(await getReusableConfigurations()).toMatchObject({ results: [{ configId: row.config_id, name: null }] });
 });
 
+it('maps duplicate-name metadata', async () => {
+  axiosMock.onGet(url()).replyOnce(200, {
+    ...page,
+    results: [
+      { ...row, name_duplicate: true },
+      { ...row, config_id: 'other', name_duplicate: false },
+    ],
+  });
+  const result = await getReusableConfigurations();
+  expect(result.results[0].nameDuplicate).toBe(true);
+  expect(result.results[1].nameDuplicate).toBe(false);
+});
+
+it('rejects a catalog row missing name_duplicate', async () => {
+  const missingNameDuplicate = { ...row } as Partial<typeof row>;
+  delete missingNameDuplicate.name_duplicate;
+  axiosMock.onGet(url()).replyOnce(200, { ...page, results: [missingNameDuplicate] });
+  await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
+});
+
 it.each([
   ['a bare object row', [{}]],
   ['a non-object row', ['not a row']],
   ['a non-string id', [{ ...row, config_id: 42 }]],
   ['a non-string name', [{ ...row, name: 42 }]],
+  ['a non-boolean name_duplicate', [{ ...row, name_duplicate: 'yes' }]],
   ['a non-string description', [{ ...row, description: 42 }]],
   ['an unknown context kind', [{ ...row, context: { type: 'school' } }]],
 ])('rejects catalog rows that cannot be rendered: %s', async (_label, results) => {

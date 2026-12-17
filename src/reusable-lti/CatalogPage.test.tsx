@@ -326,8 +326,18 @@ it('applies a search still waiting in the debounce to page one, and discards one
 });
 
 it('keeps duplicate and unnamed rows readable in both views instead of rejecting the page', async () => {
-  const duplicate = { ...row, config_id: 'aaaaaaaa-1111-2222-3333-444444444444', name: 'Shared app' };
-  const sameName = { ...row, config_id: 'bbbbbbbb-1111-2222-3333-444444444444', name: 'Shared app' };
+  const duplicate = {
+    ...row,
+    config_id: 'aaaaaaaa-1111-2222-3333-444444444444',
+    name: 'Shared app',
+    name_duplicate: true,
+  };
+  const sameName = {
+    ...row,
+    config_id: 'bbbbbbbb-1111-2222-3333-444444444444',
+    name: 'Shared app',
+    name_duplicate: true,
+  };
   const unnamed = { ...row, config_id: 'cccccccc-1111-2222-3333-444444444444', name: null };
   axiosMock.onGet(url()).reply(200, { count: 3, next: null, previous: null, results: [duplicate, sameName, unnamed] });
   render(

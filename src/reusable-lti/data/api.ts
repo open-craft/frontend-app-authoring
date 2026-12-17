@@ -48,6 +48,7 @@ const hasRenderableCatalogFields = (value: unknown) =>
   isRecord(value)
   && typeof value.config_id === 'string'
   && (value.name == null || typeof value.name === 'string')
+  && typeof value.name_duplicate === 'boolean'
   && (value.description == null || typeof value.description === 'string')
   && (value.context == null || (isRecord(value.context) && CONTEXT_KINDS.has(value.context.type)));
 

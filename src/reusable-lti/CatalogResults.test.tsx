@@ -5,6 +5,7 @@ import { CatalogRow } from './data/types';
 const baseRow: CatalogRow = {
   configId: '1e770d62-84b7-450a-b9fa-5f7426a190c1',
   name: 'Shared tool',
+  nameDuplicate: false,
   description: 'Shared tool description',
   version: 'lti_1p3',
   createdAt: '2026-01-01T00:00:00Z',
@@ -98,7 +99,7 @@ it('renders list view as responsive cards without data table headers', () => {
   expect(listRow?.children[0]).toHaveClass('col-12', 'col-lg-8');
   expect(listRow?.children[1]).toHaveClass('col-12', 'col-lg-2');
   expect(listRow?.children[2]).toHaveClass('col-12', 'col-lg-2');
-  expect(screen.getByText('(1e770d62)')).toBeInTheDocument();
+  expect(screen.queryByText('(1e770d62)')).not.toBeInTheDocument();
   expect(screen.queryByText(/LTI 1\./)).not.toBeInTheDocument();
   expect(screen.queryByText(/Read only|Can manage/)).not.toBeInTheDocument();
   const createdDate = screen.getByRole('group', { name: 'Created on' });
@@ -106,6 +107,36 @@ it('renders list view as responsive cards without data table headers', () => {
   expect(screen.queryByText(/Created:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Updated:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/2\/2\/2026/)).not.toBeInTheDocument();
+});
+
+it('shows the short ID for every duplicate-named configuration in list and grid views', () => {
+  const duplicateRows: CatalogRow[] = [
+    { ...baseRow, configId: '1e770d62-84b7-450a-b9fa-5f7426a190c1', name: 'Shared tool', nameDuplicate: true },
+    { ...baseRow, configId: '2e770d62-84b7-450a-b9fa-5f7426a190c1', name: 'Shared tool', nameDuplicate: true },
+  ];
+  const { rerender } = render(<CatalogResults rows={duplicateRows} view="list" />);
+
+  expect(screen.getByText('(1e770d62)')).toBeInTheDocument();
+  expect(screen.getByText('(2e770d62)')).toBeInTheDocument();
+
+  rerender(<CatalogResults rows={duplicateRows} view="grid" />);
+  expect(screen.getByText('(1e770d62)')).toBeInTheDocument();
+  expect(screen.getByText('(2e770d62)')).toBeInTheDocument();
+});
+
+it('keeps the short ID for missing or blank names even when the name is not duplicated', () => {
+  const { rerender } = render(
+    <CatalogResults rows={[{ ...baseRow, name: null, nameDuplicate: false }]} view="list" />,
+  );
+
+  expect(screen.getByRole('heading', { name: 'Unnamed configuration' })).toBeInTheDocument();
+  expect(screen.getByText('(1e770d62)')).toBeInTheDocument();
+
+  rerender(
+    <CatalogResults rows={[{ ...baseRow, name: '   ', nameDuplicate: false }]} view="grid" />,
+  );
+  expect(screen.getByRole('heading', { name: 'Unnamed configuration' })).toBeInTheDocument();
+  expect(screen.getByText('(1e770d62)')).toBeInTheDocument();
 });
 
 it('keeps the responsive card grid for grid view', () => {
