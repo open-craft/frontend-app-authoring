@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Card,
+  Col,
   Dropdown,
   Icon,
   IconButton,
@@ -43,7 +44,6 @@ function ToolbarDropdown<T extends string>({ id, label, selected, options, onSel
       <Dropdown.Toggle
         id={id}
         variant="outline-primary"
-        size="sm"
         aria-label={`${label}: ${selectedLabel}`}
       >
         {selectedLabel}
@@ -113,10 +113,11 @@ export default function CourseRunPickerDialog({ isOpen, runs, selectedValue, onS
       hasCloseButton={false}
       isFullscreenScroll={false}
       isOverflowVisible={false}
+      className="vh-100"
     >
       <ModalDialog.Header className="d-flex flex-row align-items-center">
         <ModalDialog.Title>{intl.formatMessage(messages.selectCourseRunDialogTitle)}</ModalDialog.Title>
-        <div className="ml-auto d-flex align-items-center">
+        <Stack direction="horizontal" gap={1} className="ml-auto">
           <IconButton
             src={isFullscreen ? CloseFullscreen : OpenInFull}
             alt={intl.formatMessage(messages.toggleFullscreen)}
@@ -128,70 +129,74 @@ export default function CourseRunPickerDialog({ isOpen, runs, selectedValue, onS
             alt={intl.formatMessage(messages.closeDialog)}
             onClick={close}
           />
-        </div>
+        </Stack>
       </ModalDialog.Header>
-      <ModalDialog.Body>
-        <Stack direction="vertical" gap={3}>
-          <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
-            <div className="flex-grow-1">
-              <SearchField
-                className="w-100"
-                label={<span className="sr-only">{intl.formatMessage(messages.searchCourseRuns)}</span>}
-                placeholder={intl.formatMessage(messages.searchCourseRuns)}
-                value={search}
-                onChange={setSearch}
-                onSubmit={() => {}}
-                onClear={() => setSearch('')}
-              />
-            </div>
-            <ToolbarDropdown<CourseRunFilter>
-              id="lti-run-filter"
-              label={intl.formatMessage(messages.filterCourseRuns)}
-              selected={filter}
-              options={filterOptions}
-              onSelect={setFilter}
+      <Stack direction="vertical" gap={2} className="pgn__modal-body flex-grow-1 overflow-hidden">
+        <Stack
+          direction="horizontal"
+          gap={2}
+          className="flex-wrap align-items-center flex-shrink-0 py-2.5 px-1"
+        >
+          <Col xs={4} className="p-0">
+            <SearchField
+              className="w-100 rounded overflow-hidden"
+              label={<span className="sr-only">{intl.formatMessage(messages.searchCourseRuns)}</span>}
+              placeholder={intl.formatMessage(messages.searchCourseRuns)}
+              value={search}
+              onChange={setSearch}
+              onSubmit={() => {}}
+              onClear={() => setSearch('')}
             />
-            <ToolbarDropdown<CourseRunSort>
-              id="lti-run-sort"
-              label={intl.formatMessage(messages.sortCourseRuns)}
-              selected={sort}
-              options={sortOptions}
-              onSelect={setSort}
-            />
-            <span className="text-muted small ml-auto" aria-live="polite">
-              {intl.formatMessage(messages.courseRunCount, { count: visibleRuns.length })}
-            </span>
-          </Stack>
-          <Stack direction="vertical" gap={3}>
-            {visibleRuns.map(run => (
-              <Card
-                key={run.value}
-                as="button"
-                type="button"
-                isClickable
-                aria-pressed={run.value === selectedValue}
-                className={run.value === selectedValue ? 'w-100 text-left border-primary' : 'w-100 text-left'}
-                onClick={() => {
-                  onSelect(run);
-                  close();
-                }}
-              >
-                <Card.Body>
+          </Col>
+          <ToolbarDropdown<CourseRunFilter>
+            id="lti-run-filter"
+            label={intl.formatMessage(messages.filterCourseRuns)}
+            selected={filter}
+            options={filterOptions}
+            onSelect={setFilter}
+          />
+          <ToolbarDropdown<CourseRunSort>
+            id="lti-run-sort"
+            label={intl.formatMessage(messages.sortCourseRuns)}
+            selected={sort}
+            options={sortOptions}
+            onSelect={setSort}
+          />
+          <span className="text-muted small" aria-live="polite">
+            {intl.formatMessage(messages.courseRunCount, { count: visibleRuns.length })}
+          </span>
+        </Stack>
+        <Stack direction="vertical" gap={3} className="overflow-auto flex-grow-1 p-1">
+          {visibleRuns.map(run => (
+            <Card
+              key={run.value}
+              as="button"
+              type="button"
+              isClickable
+              aria-pressed={run.value === selectedValue}
+              className={run.value === selectedValue ? 'w-100 text-left p-0 border-primary' : 'w-100 text-left p-0'}
+              onClick={() => {
+                onSelect(run);
+                close();
+              }}
+            >
+              <Card.Body className="px-3.5 py-3">
+                <Stack direction="vertical" gap={2}>
                   <div className="h4 mb-0">{run.label}</div>
-                  <div className="small text-muted">
+                  <div className="x-small text-body">
                     {run.org} / {run.course} / {run.run}
                   </div>
-                </Card.Body>
-              </Card>
-            ))}
-            {visibleRuns.length === 0 && (
-              <p className="text-muted my-3" role="status">
-                {intl.formatMessage(messages.noMatchingCourseRuns)}
-              </p>
-            )}
-          </Stack>
+                </Stack>
+              </Card.Body>
+            </Card>
+          ))}
+          {visibleRuns.length === 0 && (
+            <p className="text-muted my-3" role="status">
+              {intl.formatMessage(messages.noMatchingCourseRuns)}
+            </p>
+          )}
         </Stack>
-      </ModalDialog.Body>
+      </Stack>
       <ModalDialog.Footer className="justify-content-end">
         <ModalDialog.CloseButton variant="tertiary" onClick={close}>
           {intl.formatMessage(messages.cancel)}
