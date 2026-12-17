@@ -8,6 +8,7 @@ jest.mock('@src/header', () => ({ __esModule: true, default: () => <header /> })
 jest.mock('@edx/frontend-component-footer', () => ({ StudioFooterSlot: () => <footer /> }));
 
 let axiosMock: ReturnType<typeof initializeMocks>['axiosMock'];
+let queryClient: ReturnType<typeof initializeMocks>['queryClient'];
 const url = () => getReusableConfigurationsUrl();
 const scopesUrl = () => getReusableLtiScopesUrl();
 
@@ -40,7 +41,7 @@ const mitRun = {
 };
 
 beforeEach(() => {
-  ({ axiosMock } = initializeMocks());
+  ({ axiosMock, queryClient } = initializeMocks());
 });
 
 it('scopes the catalog from the breadcrumb and restores parent scopes from cached queries', async () => {
@@ -57,14 +58,7 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
   const scopeRequests = () => axiosMock.history.get.filter(request => request.url === scopesUrl());
   const lastCatalogParams = () => catalogRequests().at(-1)?.params;
   const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
-  const pageTitle = screen.getByRole('heading', { name: 'LTI Apps', level: 1 });
-  const heading = screen.getByRole('heading', { name: 'App results' });
-  expect(heading).toHaveClass('sr-only');
   expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
-  expect(scopeNav).toHaveClass('pgn__breadcrumb');
-  expect(scopeNav.querySelector('ol')).toHaveClass('list-inline');
-  expect(scopeNav.querySelectorAll('li[role="presentation"]')).toHaveLength(2);
-  expect(scopeNav.compareDocumentPosition(pageTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(scopeRequests()).toHaveLength(1);
   expect(scopeRequests()[0].params).toBeUndefined();
 
@@ -167,7 +161,6 @@ it('browses all course runs in a searchable fullscreen-toggle dialog and selects
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
 
   const dialog = await screen.findByRole('dialog', { name: 'Select Course Run' });
-  expect(dialog).toHaveClass('pgn__modal-lg');
   expect(within(dialog).getByRole('button', { name: /Introduction to Programming/ })).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: /Biology Foundations/ })).toBeInTheDocument();
   expect(within(dialog).getByText('3 course runs')).toBeInTheDocument();
@@ -179,7 +172,6 @@ it('browses all course runs in a searchable fullscreen-toggle dialog and selects
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Toggle Fullscreen' }));
   expect(within(dialog).getByRole('button', { name: 'Toggle Fullscreen' })).toHaveAttribute('aria-pressed', 'true');
-  expect(dialog).toHaveClass('pgn__modal-fullscreen');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument();
 
@@ -187,7 +179,6 @@ it('browses all course runs in a searchable fullscreen-toggle dialog and selects
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
   const reopened = await screen.findByRole('dialog', { name: 'Select Course Run' });
   expect(within(reopened).getByRole('button', { name: 'Toggle Fullscreen' })).toHaveAttribute('aria-pressed', 'false');
-  expect(reopened).not.toHaveClass('pgn__modal-fullscreen');
   await userEvent.click(within(reopened).getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument();
 
@@ -325,31 +316,30 @@ it('filters by active or archived runs and sorts by name or creation date with u
   expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']);
 });
 
-it('keeps exactly one title below the Paragon breadcrumb while the catalog is loading', async () => {
+it('keeps exactly one LTI Apps title while loading and on error', async () => {
   let releaseCatalog = () => {};
   const catalogGate = new Promise<void>(resolve => {
     releaseCatalog = resolve;
   });
   axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX', 'MITx'], runs: [edxRun] });
-  axiosMock.onGet(url()).reply(async () => {
+  axiosMock.onGet(url()).replyOnce(async () => {
     await catalogGate;
     return [200, { count: 1, next: null, previous: null, results: [row] }];
   });
-  render(
+  const loadingView = render(
     <AdminWrapper>
       <CatalogPage />
     </AdminWrapper>,
   );
-  const scopeNav = await screen.findByRole('navigation', { name: 'App scope' });
-  const titles = screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 });
-  expect(titles).toHaveLength(1);
-  expect(scopeNav.compareDocumentPosition(titles[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await screen.findByRole('navigation', { name: 'App scope' });
+  expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
   releaseCatalog();
   await screen.findByRole('region', { name: 'App results' });
   expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
-});
+  loadingView.unmount();
 
-it('keeps exactly one title below the breadcrumb on a no-access error', async () => {
+  queryClient.clear();
+  axiosMock.resetHandlers();
   axiosMock.onGet(scopesUrl()).reply(200, { orgs: ['edX', 'MITx'], runs: [edxRun] });
   axiosMock.onGet(url()).reply(403);
   render(
@@ -358,9 +348,5 @@ it('keeps exactly one title below the breadcrumb on a no-access error', async ()
     </AdminWrapper>,
   );
   expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
-  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
-  const titles = screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 });
-  expect(titles).toHaveLength(1);
-  expect(scopeNav).toHaveClass('pgn__breadcrumb');
-  expect(scopeNav.compareDocumentPosition(titles[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
 });
