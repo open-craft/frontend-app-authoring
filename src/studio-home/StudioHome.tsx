@@ -1,14 +1,16 @@
 import React, { useCallback } from 'react';
-import classNames from 'classnames';
 import {
   Button,
   Container,
+  Dropdown,
+  DropdownButton,
   Icon,
   Layout,
   MailtoLink,
   Row,
 } from '@openedx/paragon';
-import { Add as AddIcon, Error, ManageAccounts } from '@openedx/paragon/icons';
+import { Add as AddIcon, Error } from '@openedx/paragon/icons';
+import { getConfig } from '@edx/frontend-platform';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 import { StudioFooterSlot } from '@edx/frontend-component-footer';
 import { Link, useLocation } from 'react-router-dom';
@@ -19,6 +21,8 @@ import { getViewTeamPermissions } from '@src/authz/permissionHelpers';
 import { getAdminConsoleUrl, isAdminConsoleEnabled } from '@src/authz/urls';
 import Loading from '../generic/Loading';
 import InternetConnectionAlert from '../generic/internet-connection-alert';
+import { REUSABLE_LTI_PATH } from '@src/reusable-lti/routes';
+import reusableLtiMessages from '@src/reusable-lti/messages';
 import Header from '../header';
 import SubHeader from '../generic/sub-header/SubHeader';
 import HomeSidebar from './home-sidebar';
@@ -83,31 +87,41 @@ const StudioHomePage = () => {
       );
     }
 
+    const adminToolsItems: JSX.Element[] = [];
+
     if (canViewConsoleTeams) {
+      adminToolsItems.push(
+        <Dropdown.Item key="roles-permissions" as="a" href={adminConsoleUrl} target="_blank">
+          {intl.formatMessage(messages.addRolesPermissionsBtnText)}
+        </Dropdown.Item>,
+      );
+    }
+
+    if (getConfig().ENABLE_REUSABLE_LTI_CONFIGURATIONS === 'true') {
+      adminToolsItems.push(
+        <Dropdown.Item key="lti-apps" as={Link} to={REUSABLE_LTI_PATH}>
+          {intl.formatMessage(reusableLtiMessages.title)}
+        </Dropdown.Item>,
+      );
+    }
+
+    if (adminToolsItems.length > 0) {
       headerButtons.push(
-        <div
-          className={classNames('mr-3 pr-4 py-2', {
-            'border-right': hasAbilityToCreateNewCourse || canCreateNewLibrary,
-          })}
+        <DropdownButton
+          id="studio-home-admin-tools-dropdown"
+          title={intl.formatMessage(messages.adminToolsBtnText)}
+          variant="outline-primary"
+          size="sm"
         >
-          <Button
-            as="a"
-            href={adminConsoleUrl}
-            variant="primary"
-            iconBefore={ManageAccounts}
-            size="sm"
-            target="_blank"
-          >
-            {intl.formatMessage(messages.addRolesPermissionsBtnText)}
-          </Button>
-        </div>,
+          {adminToolsItems}
+        </DropdownButton>,
       );
     }
 
     if (hasAbilityToCreateNewCourse) {
       headerButtons.push(
         <Button
-          variant="outline-primary"
+          variant="primary"
           iconBefore={AddIcon}
           size="sm"
           disabled={showNewCourseContainer}

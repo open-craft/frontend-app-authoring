@@ -13,6 +13,11 @@ const messages = defineMessages({
     id: 'course-authoring.studio-home.add-new-library.btn.text',
     defaultMessage: 'New library',
   },
+  adminToolsBtnText: {
+    id: 'course-authoring.studio-home.admin-tools.btn.text',
+    defaultMessage: 'Admin Tools',
+    description: 'Label for the Studio home Admin Tools dropdown menu.',
+  },
   addRolesPermissionsBtnText: {
     id: 'course-authoring.studio-home.add-roles-permissions.btn.text',
     defaultMessage: 'Roles and permissions',
