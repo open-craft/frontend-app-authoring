@@ -1,17 +1,15 @@
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { debounce } from 'lodash';
-import { CatalogQuery, CatalogScope } from './data/types';
+import { useStateWithUrlSearchParam } from '@src/hooks';
+import { useReusableLtiScopes } from './data/apiHooks';
+import { CatalogQuery, CatalogScope, CourseRunScopeOption } from './data/types';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
 type FilterFields = Pick<CatalogQuery, 'search' | 'contextType' | 'status' | 'ordering'>;
-
-type CatalogNavigationState = {
-  searchDraft: string;
-  query: CatalogQuery;
-  scope: CatalogScope;
-  count?: number;
-};
+type ContextFilter = NonNullable<CatalogQuery['contextType']> | '';
+type StatusFilter = NonNullable<CatalogQuery['status']> | '';
+type OrderingFilter = NonNullable<CatalogQuery['ordering']>;
 
 export type CatalogFilterControls = {
   search: string;
@@ -26,12 +24,6 @@ export const DEFAULT_CATALOG_QUERY: CatalogQuery = { ordering: 'recent' };
 
 const INITIAL_SCOPE: CatalogScope = { kind: 'learning-site' };
 
-const INITIAL_STATE: CatalogNavigationState = {
-  searchDraft: '',
-  query: DEFAULT_CATALOG_QUERY,
-  scope: INITIAL_SCOPE,
-};
-
 const scopeQuery = (scope: CatalogScope): Pick<CatalogQuery, 'org' | 'courseKey'> => {
   switch (scope.kind) {
     case 'organization':
@@ -43,42 +35,129 @@ const scopeQuery = (scope: CatalogScope): Pick<CatalogQuery, 'org' | 'courseKey'
   }
 };
 
-const withAppliedFilters = (state: CatalogNavigationState, patch: Partial<FilterFields>): CatalogNavigationState => ({
-  ...state,
-  count: undefined,
-  query: { ...state.query, ...patch, page: 1 },
-});
+const parseContextFilter = (value: string | null): ContextFilter | undefined => (
+  value === 'course' || value === 'organization' ? value : undefined
+);
 
-const withAppliedSearch = (state: CatalogNavigationState, value: string): CatalogNavigationState => {
-  const search = value.trim();
-  return search === (state.query.search ?? '')
-    ? state
-    : withAppliedFilters(state, { search: search || undefined });
+const parseStatusFilter = (value: string | null): StatusFilter | undefined => (
+  value === 'active' || value === 'inactive' ? value : undefined
+);
+
+const parseOrderingFilter = (value: string | null): OrderingFilter | undefined => (
+  value === 'recent' || value === 'name' || value === 'updated' ? value : undefined
+);
+
+const resolveScope = (
+  org: string,
+  courseKey: string,
+  orgs: string[],
+  runs: CourseRunScopeOption[],
+): CatalogScope => {
+  const run = courseKey ? runs.find(candidate => candidate.value === courseKey) : undefined;
+  if (run && (!org || org === run.org || !orgs.includes(org))) {
+    return {
+      kind: 'course-run',
+      organization: { value: run.org, label: run.org },
+      courseRun: run,
+    };
+  }
+  if (org && orgs.includes(org)) {
+    return { kind: 'organization', organization: { value: org, label: org } };
+  }
+  return INITIAL_SCOPE;
 };
 
-const withSelectedPage = (state: CatalogNavigationState, page: number, count?: number): CatalogNavigationState => ({
-  ...state,
-  count: count ?? state.count,
-  query: { ...state.query, page },
-});
-
 export const useCatalogNavigation = () => {
-  const [state, setState] = useState(INITIAL_STATE);
+  const [page, setPage] = useState<number | undefined>(undefined);
+  const [count, setCount] = useState<number | undefined>(undefined);
   const searchFieldRef = useRef<HTMLDivElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const scopesQuery = useReusableLtiScopes();
+
+  const [org, setOrg] = useStateWithUrlSearchParam<string>(
+    '',
+    'org',
+    value => value?.trim() || undefined,
+    value => value?.trim() || undefined,
+  );
+  const [courseKey, setCourseKey] = useStateWithUrlSearchParam<string>(
+    '',
+    'course_key',
+    value => value?.trim() || undefined,
+    value => value?.trim() || undefined,
+  );
+  const scope = resolveScope(
+    org,
+    courseKey,
+    scopesQuery.data?.orgs ?? [],
+    scopesQuery.data?.runs ?? [],
+  );
+  const scopeReady = !(org || courseKey) || !scopesQuery.isPending;
+
+  const [search, setSearch] = useStateWithUrlSearchParam<string>(
+    '',
+    'search',
+    value => value?.trim() || undefined,
+    value => value?.trim() || undefined,
+  );
+  const [contextType, setContextType] = useStateWithUrlSearchParam<ContextFilter>(
+    '',
+    'context_type',
+    parseContextFilter,
+    value => value || undefined,
+  );
+  const [status, setStatus] = useStateWithUrlSearchParam<StatusFilter>(
+    '',
+    'status',
+    parseStatusFilter,
+    value => value || undefined,
+  );
+  const [ordering, setOrdering] = useStateWithUrlSearchParam<OrderingFilter>(
+    'recent',
+    'ordering',
+    parseOrderingFilter,
+    value => value,
+  );
+
+  const [searchDraft, setSearchDraft] = useState(search);
+  const lastAppliedSearch = useRef(search);
+  // URL setters change identity when any search param changes, so keep the debounced commit
+  // stable and read the latest applied search and setter instead of rescheduling the timer.
+  const searchRef = useRef(search);
+  searchRef.current = search;
+  const setSearchRef = useRef(setSearch);
+  setSearchRef.current = setSearch;
 
   const commitSearch = useCallback((value: string) => {
-    setState(previous => withAppliedSearch(previous, value));
+    const nextSearch = value.trim();
+    if (nextSearch === searchRef.current) {
+      return;
+    }
+    setCount(undefined);
+    setPage(1);
+    setSearchRef.current(nextSearch);
   }, []);
+
   const debouncedSearch = useMemo(() => debounce(commitSearch, SEARCH_DEBOUNCE_MS), [commitSearch]);
   useEffect(() => () => debouncedSearch.cancel(), [debouncedSearch]);
+
+  // Keep the visible draft in step with URL changes (direct links, back/forward) without
+  // discarding text that is still waiting in the debounce for its own commit.
+  useEffect(() => {
+    if (lastAppliedSearch.current === search) {
+      return;
+    }
+    lastAppliedSearch.current = search;
+    debouncedSearch.cancel();
+    setSearchDraft(current => (current.trim() === search ? current : search));
+  }, [search, debouncedSearch]);
 
   const focusSearch = () => {
     searchFieldRef.current?.querySelector<HTMLInputElement>('input')?.focus();
   };
 
   const changeSearch = useCallback((value: string) => {
-    setState(previous => (previous.searchDraft === value ? previous : { ...previous, searchDraft: value }));
+    setSearchDraft(value);
     debouncedSearch(value);
   }, [debouncedSearch]);
 
@@ -89,55 +168,93 @@ export const useCatalogNavigation = () => {
 
   const clearSearch = () => {
     debouncedSearch.cancel();
-    setState(previous => (previous.searchDraft ? { ...previous, searchDraft: '' } : previous));
+    setSearchDraft('');
     commitSearch('');
   };
 
   const changeFilters = (patch: Partial<FilterFields>) => {
-    setState(previous => withAppliedFilters(previous, patch));
+    setCount(undefined);
+    setPage(1);
+    if ('search' in patch) {
+      const nextSearch = (patch.search ?? '').trim();
+      setSearchDraft(nextSearch);
+      setSearch(nextSearch);
+    }
+    if ('contextType' in patch) {
+      setContextType(patch.contextType ?? '');
+    }
+    if ('status' in patch) {
+      setStatus(patch.status ?? '');
+    }
+    if ('ordering' in patch) {
+      setOrdering(patch.ordering ?? 'recent');
+    }
   };
 
   /** Text typed but not applied yet by the debounce; the pager on screen still belongs to the previous search. */
-  const hasPendingSearch = state.searchDraft.trim() !== (state.query.search ?? '');
+  const hasPendingSearch = searchDraft.trim() !== search;
 
-  const selectPage = (page: number, count?: number) => {
+  const selectPage = (nextPage: number, nextCount?: number) => {
     resultsHeadingRef.current?.focus();
     if (hasPendingSearch) {
       // The page number and count belong to the old query, so apply the pending search to page one instead.
       debouncedSearch.cancel();
-      commitSearch(state.searchDraft);
+      commitSearch(searchDraft);
       return;
     }
-    setState(previous => withSelectedPage(previous, page, count));
+    setCount(previous => nextCount ?? previous);
+    setPage(nextPage);
   };
 
   const clearFilters = () => {
     debouncedSearch.cancel();
-    setState(previous => ({ ...INITIAL_STATE, scope: previous.scope }));
+    setSearchDraft('');
+    setSearch('');
+    setContextType('');
+    setStatus('');
+    setOrdering('recent');
+    setPage(undefined);
+    setCount(undefined);
     focusSearch();
   };
 
-  const changeScope = (scope: CatalogScope) => {
-    setState(previous => ({
-      ...previous,
-      count: undefined,
-      scope,
-      query: { ...previous.query, page: 1 },
-    }));
+  const changeScope = (nextScope: CatalogScope) => {
+    setCount(undefined);
+    setPage(1);
+    if (nextScope.kind === 'learning-site') {
+      setCourseKey('');
+      setOrg('');
+    } else if (nextScope.kind === 'organization') {
+      setCourseKey('');
+      setOrg(nextScope.organization.value);
+    } else {
+      setOrg(nextScope.courseRun.org);
+      setCourseKey(nextScope.courseRun.value);
+    }
   };
 
   const filters: CatalogFilterControls = {
-    search: state.searchDraft,
+    search: searchDraft,
     onSearchChange: changeSearch,
     onSearchSubmit: submitSearch,
     onSearchClear: clearSearch,
     searchFieldRef,
   };
 
+  const query: CatalogQuery = {
+    ordering,
+    ...(search ? { search } : {}),
+    ...(contextType ? { contextType } : {}),
+    ...(status ? { status } : {}),
+    ...(page !== undefined ? { page } : {}),
+    ...scopeQuery(scope),
+  };
+
   return {
-    query: { ...state.query, ...scopeQuery(state.scope) },
-    scope: state.scope,
-    count: state.count,
+    query,
+    scope,
+    scopeReady,
+    count,
     filters,
     resultsHeadingRef,
     changeFilters,

@@ -41,7 +41,11 @@ export const reusableCatalogOptions = (query: CatalogQuery = {}) =>
     retry: false,
   });
 
-export const useReusableCatalog = (query: CatalogQuery = {}) => useQuery(reusableCatalogOptions(query));
+export const useReusableCatalog = (query: CatalogQuery = {}, enabled = true) =>
+  useQuery({
+    ...reusableCatalogOptions(query),
+    enabled,
+  });
 
 export const useReusableLtiScopes = () =>
   useQuery({

@@ -20,7 +20,7 @@ export default function CatalogPage() {
   const [hasLoadedCatalog, setHasLoadedCatalog] = useState(false);
   // The only catalog request follows the query on screen, so a background refresh of a list the
   // user has navigated away from can neither answer for this view nor unmount it.
-  const catalog = useReusableCatalog(navigation.query);
+  const catalog = useReusableCatalog(navigation.query, navigation.scopeReady);
   const failure = catalog.isError ? catalogFailure(catalog.error, navigation.query) : undefined;
   const retry = () => {
     void catalog.refetch();

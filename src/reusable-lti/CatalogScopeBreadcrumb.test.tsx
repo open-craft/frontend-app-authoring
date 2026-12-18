@@ -1,4 +1,5 @@
 import { initializeMocks, render, screen, userEvent, waitFor, within } from '@src/testUtils';
+import { useLocation } from 'react-router-dom';
 import { AdminWrapper, CatalogPage } from '.';
 import { getReusableConfigurationsUrl } from './data/api';
 import { getReusableLtiScopesUrl } from './data/scopePicker';
@@ -48,14 +49,21 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
   const scopes = { orgs: ['edX', 'MITx'], runs: [edxRun, edxMathRun, mitRun] };
   axiosMock.onGet(scopesUrl()).reply(200, scopes);
   axiosMock.onGet(url()).reply(200, { count: 21, next: 'next', previous: null, results: [row] });
+  let currentSearch = '';
+  const CaptureUrl = () => {
+    currentSearch = useLocation().search;
+    return null;
+  };
   render(
     <AdminWrapper>
       <CatalogPage />
+      <CaptureUrl />
     </AdminWrapper>,
   );
   await screen.findByRole('region', { name: 'App results' });
   const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
   const scopeRequests = () => axiosMock.history.get.filter(request => request.url === scopesUrl());
+  const urlParams = () => new URLSearchParams(currentSearch);
   const lastCatalogParams = () => catalogRequests().at(-1)?.params;
   const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
   expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
@@ -93,6 +101,10 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
   expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeInTheDocument();
   expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('edX');
   expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
+  expect(urlParams().get('org')).toBe('edX');
+  expect(urlParams().get('course_key')).toBeNull();
+  expect(urlParams().get('search')).toBe('shared');
+  expect(urlParams().get('ordering')).toBe('name');
 
   await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
   expect(await screen.findByRole('menuitemradio', { name: 'Introduction to Programming' })).toBeInTheDocument();
@@ -109,6 +121,9 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
     page: 1,
   });
   expect(screen.getByRole('button', { name: /Filter apps: Course Level/ })).toBeDisabled();
+  expect(urlParams().get('org')).toBe('edX');
+  expect(urlParams().get('course_key')).toBe('course-v1:edX+CS101+2026');
+  expect(urlParams().get('search')).toBe('shared');
   const statusButton = screen.getByRole('button', { name: 'Filter status: All Status' });
   expect(statusButton).toBeEnabled();
   await userEvent.click(statusButton);
@@ -135,6 +150,8 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
   expect(catalogRequests()).toHaveLength(8);
   expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeEnabled();
   expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
+  expect(urlParams().get('org')).toBe('edX');
+  expect(urlParams().get('course_key')).toBeNull();
 
   await userEvent.click(within(scopeNav).getByRole('button', { name: 'Learning Site' }));
   expect(catalogRequests()).toHaveLength(8);
@@ -145,6 +162,66 @@ it('scopes the catalog from the breadcrumb and restores parent scopes from cache
   expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
   expect(screen.getByRole('button', { name: /Sort by: Name A–Z/ })).toBeInTheDocument();
+  expect(urlParams().get('org')).toBeNull();
+  expect(urlParams().get('course_key')).toBeNull();
+  expect(urlParams().get('search')).toBe('shared');
+  expect(urlParams().get('ordering')).toBe('name');
+});
+
+it('restores a validated scope from a direct URL and ignores invalid scope params', async () => {
+  const scopes = { orgs: ['edX', 'MITx'], runs: [edxRun, mitRun] };
+  axiosMock.onGet(scopesUrl()).reply(200, scopes);
+  axiosMock.onGet(url()).reply(200, { count: 1, next: null, previous: null, results: [row] });
+  const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
+  const view = render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+    {
+      routerProps: {
+        initialEntries: [
+          `/lti/configurations?org=edX&course_key=${encodeURIComponent(edxRun.course_key)}&search=shared&tab=keep`,
+        ],
+      },
+    },
+  );
+
+  await screen.findByRole('region', { name: 'App results' });
+  let scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('edX');
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('Introduction to Programming');
+  expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
+  expect(catalogRequests()).toHaveLength(1);
+  expect(catalogRequests()[0].params).toMatchObject({
+    org: 'edX',
+    course_key: edxRun.course_key,
+    context_type: 'course',
+    search: 'shared',
+    page: 1,
+  });
+  view.unmount();
+
+  queryClient.clear();
+  axiosMock.resetHandlers();
+  axiosMock.onGet(scopesUrl()).reply(200, scopes);
+  axiosMock.onGet(url()).reply(200, { count: 1, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+    {
+      routerProps: {
+        initialEntries: ['/lti/configurations?org=bogus&course_key=bogus'],
+      },
+    },
+  );
+
+  await screen.findByRole('region', { name: 'App results' });
+  scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  expect(within(scopeNav).getByRole('button', { name: 'Organization' })).toHaveTextContent('All Orgs');
+  expect(within(scopeNav).getByRole('button', { name: 'Course run' })).toHaveTextContent('All Course Runs');
+  expect(catalogRequests().at(-1)?.params.org).toBeUndefined();
+  expect(catalogRequests().at(-1)?.params.course_key).toBeUndefined();
 });
 
 it('browses all course runs in a searchable fullscreen-toggle dialog and selects one', async () => {

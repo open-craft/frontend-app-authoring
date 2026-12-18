@@ -1,4 +1,5 @@
 import { getConfig, setConfig } from '@edx/frontend-platform';
+import { useLocation } from 'react-router-dom';
 import {
   act,
   initializeMocks,
@@ -580,4 +581,76 @@ it.each([
   expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
   expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(1);
+});
+
+it('restores filters from the URL and keeps a pending search when another filter changes', async () => {
+  jest.useFakeTimers();
+  try {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    let currentSearch = '';
+    const CaptureUrl = () => {
+      currentSearch = useLocation().search;
+      return null;
+    };
+    const requests = () => axiosMock.history.get.filter(request => request.url === url());
+    axiosMock.onGet(url()).reply(config => [200, {
+      ...page,
+      results: [{
+        ...row,
+        name: config.params.search === 'shared' && config.params.status === 'active'
+          ? 'Combined filter app'
+          : 'Restored filter app',
+      }],
+    }]);
+    render(
+      <AdminWrapper>
+        <CatalogPage />
+        <CaptureUrl />
+      </AdminWrapper>,
+      {
+        routerProps: {
+          initialEntries: ['/lti/configurations?context_type=organization&ordering=updated&tab=keep'],
+        },
+      },
+    );
+
+    const results = await screen.findByRole('region', { name: 'App results' });
+    expect(within(results).getByText('Restored filter app')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Filter apps: Org Level/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sort by: Last updated/ })).toBeInTheDocument();
+    expect(requests()).toHaveLength(1);
+    expect(requests()[0].params).toMatchObject({
+      context_type: 'organization',
+      ordering: '-updated_at',
+      page: 1,
+    });
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
+    await user.click(screen.getByRole('button', { name: 'Filter status: All Status' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Active' }));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+
+    await waitFor(() => {
+      expect(requests().at(-1)?.params).toMatchObject({
+        search: 'shared',
+        status: 'active',
+        context_type: 'organization',
+        ordering: '-updated_at',
+        page: 1,
+      });
+    });
+    expect(await screen.findByText('Combined filter app')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
+    expect(screen.getByRole('button', { name: 'Filter status: Active' })).toBeInTheDocument();
+    const params = new URLSearchParams(currentSearch);
+    expect(params.get('search')).toBe('shared');
+    expect(params.get('status')).toBe('active');
+    expect(params.get('context_type')).toBe('organization');
+    expect(params.get('ordering')).toBe('updated');
+    expect(params.get('tab')).toBe('keep');
+  } finally {
+    jest.useRealTimers();
+  }
 });
