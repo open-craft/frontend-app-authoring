@@ -91,6 +91,7 @@ export default function CatalogPage() {
       {page && page.results.length > 0 && <CatalogResults rows={page.results} view={view} />}
       {showPager && (
         <Pagination
+          className="d-flex justify-content-center"
           pageCount={pageCount}
           currentPage={navigation.query.page ?? 1}
           onPageSelect={selectPage}
