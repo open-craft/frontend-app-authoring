@@ -16,36 +16,20 @@ import CollapsibleStateWithAction from '@src/studio-home/collapsible-state-with-
 import ProcessingCourses from '@src/studio-home/processing-courses';
 import { LoadingSpinner } from '@src/generic/Loading';
 import AlertMessage from '@src/generic/alert-message';
+import { CourseCardList, CourseListToolbar } from '@src/generic/course-list';
 import messages from '../messages';
-import CoursesFilters from './courses-filters';
 import ContactAdministrator from './contact-administrator';
-import { CourseCardList } from './CourseCardList';
 import './index.scss';
+import { CourseImportFilter } from './courses-filters/courses-imported-filter-modal';
 import { useCourseImportFilter } from './courses-filters/courses-imported-filter-modal/context';
 import { useCourseList, useCourseListParams } from './CourseListContext';
 
-export { CourseCardList } from './CourseCardList';
-export { CourseListProvider, useCourseListParams } from './CourseListContext';
+export { CourseCardList, CourseListToolbar, useCourseListParams } from '@src/generic/course-list';
+export { CourseListProvider } from './CourseListContext';
 
 export interface MigrationStatusProps {
   courseId: string;
 }
-
-export const CourseListToolbar = ({ isLoading, length, total }: {
-  isLoading: boolean;
-  length?: number;
-  total?: number;
-}) => {
-  const intl = useIntl();
-  return (
-    <div className="d-flex flex-row flex-wrap align-items-center justify-content-between my-4">
-      <CoursesFilters isLoading={isLoading} />
-      <p data-testid="pagination-info" className="my-0">
-        {intl.formatMessage(messages.coursesPaginationInfo, { length, total })}
-      </p>
-    </div>
-  );
-};
 
 interface CardListProps {
   courses?: Course[];
@@ -79,7 +63,17 @@ const CardList = ({
   migrationStatusWidget,
 }: CardListProps) => {
   const { data: studioHomeData } = useStudioHomeData();
-  const optimizationEnabled = studioHomeData?.optimizationEnabled;
+  const {
+    optimizationEnabled,
+    allowCourseReruns,
+    rerunCreatorStatus,
+    courseCreatorStatus,
+  } = studioHomeData || {};
+  const showRerunLink = Boolean(
+    allowCourseReruns
+    && rerunCreatorStatus
+    && courseCreatorStatus === COURSE_CREATOR_STATES.granted,
+  );
 
   const isNotFilteringCourses = !isFiltered && !isLoading;
   const hasCourses = !!courses && courses.length > 0;
@@ -108,6 +102,7 @@ const CardList = ({
             onPageChange={handlePageSelected}
             selectedId={selectedCourseId}
             onSelect={onClickCard}
+            showRerunLink={showRerunLink}
           />
         ) :
         (!optimizationEnabled && isNotFilteringCourses && (
@@ -232,6 +227,7 @@ export const CoursesList: React.FC<Props> = ({
             isLoading={isLoading}
             length={courses?.length}
             total={courseListData?.count}
+            extraFilter={<CourseImportFilter />}
           />
           {handleSelect !== undefined ?
             (

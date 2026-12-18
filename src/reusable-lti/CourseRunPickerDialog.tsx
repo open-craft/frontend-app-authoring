@@ -5,13 +5,13 @@ import {
   Stack,
 } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
-import { ModalHeaderActions } from '@src/generic/modal-header-actions';
 import {
   CourseCardList,
   CourseListProvider,
   CourseListToolbar,
   useCourseListParams,
-} from '@src/studio-home/tabs-section/courses-tab';
+} from '@src/generic/course-list';
+import { ModalHeaderActions } from '@src/generic/modal-header-actions';
 import { usePickerCourseList } from './data/apiHooks';
 import { CourseRunScopeOption } from './data/types';
 import messages from './messages';
@@ -24,8 +24,8 @@ function CourseRunPickerDialogBody({ selectedValue, onSelect, onClose }: {
   onClose: () => void;
 }) {
   const intl = useIntl();
-  const { params: { currentPage }, updateParams } = useCourseListParams();
-  const query = usePickerCourseList();
+  const { params, updateParams } = useCourseListParams();
+  const query = usePickerCourseList(params);
   const runs = query.data?.courses ?? [];
   const count = query.data?.count ?? 0;
   const numPages = query.data?.numPages ?? 0;
@@ -76,7 +76,7 @@ function CourseRunPickerDialogBody({ selectedValue, onSelect, onClose }: {
           <CourseCardList
             courses={cards}
             numPages={numPages}
-            currentPage={currentPage}
+            currentPage={params.currentPage}
             onPageChange={(page) => updateParams({ currentPage: page })}
             paginationLabel={intl.formatMessage(messages.courseRunPagination)}
             selectedId={selectedValue}

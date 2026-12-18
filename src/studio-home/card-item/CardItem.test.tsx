@@ -9,7 +9,7 @@ import {
 } from '@src/testUtils';
 import studioHomeMock from '@src/studio-home/__mocks__/studioHomeMock';
 import { getStudioHomeApiUrl } from '../data/api';
-import messages from '../messages';
+import messages from '@src/generic/card-item/messages';
 import { trimSlashes } from './utils';
 import { CardItem } from '.';
 

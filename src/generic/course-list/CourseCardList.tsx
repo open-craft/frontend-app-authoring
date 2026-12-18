@@ -1,7 +1,7 @@
 import { ReactElement } from 'react';
 import { Form, Pagination } from '@openedx/paragon';
 
-import { CardItem } from '@src/studio-home/card-item';
+import { CardItem } from '@src/generic/card-item';
 
 interface CourseCard {
   id: string;
@@ -24,6 +24,7 @@ interface CourseCardListProps {
   selectedId?: string;
   onSelect?: (id: string) => void;
   selectionLabel?: string;
+  showRerunLink?: boolean;
 }
 
 export const CourseCardList = ({
@@ -35,6 +36,7 @@ export const CourseCardList = ({
   selectedId,
   onSelect,
   selectionLabel,
+  showRerunLink = false,
 }: CourseCardListProps) => {
   const cards = courses.map(course => (
     <CardItem
@@ -53,6 +55,7 @@ export const CourseCardList = ({
       selectMode={onSelect ? 'single' : undefined}
       selectPosition={onSelect ? 'card' : undefined}
       isSelected={Boolean(onSelect) && selectedId === course.id}
+      showRerunLink={showRerunLink}
     />
   ));
 

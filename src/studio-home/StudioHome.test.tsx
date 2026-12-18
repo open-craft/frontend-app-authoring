@@ -12,7 +12,6 @@ import {
   within,
 } from '@src/testUtils';
 import { COURSE_CREATOR_STATES } from '../constants';
-import { getReusableConfigurationsUrl } from '@src/reusable-lti/data/api';
 import studioHomeMock from './__mocks__/studioHomeMock';
 import { generateGetStudioCoursesApiResponseV2 } from './factories/mockApiResponses';
 import { getStudioHomeApiUrl, getStudioHomeCoursesV2ApiUrl } from './data/api';
@@ -52,6 +51,9 @@ async function getHeaderElement(): Promise<HTMLElement> {
 }
 
 const renderComponent = () => render(<StudioHome />, { path: '/home' });
+
+const isReusableConfigurationsRequest = (request: { url?: string }) =>
+  request.url?.endsWith('/api/lti_consumer/v1/configurations/') ?? false;
 
 describe('<StudioHome />', () => {
   describe('api fetch fails', () => {
@@ -375,7 +377,7 @@ describe('<StudioHome />', () => {
         const ltiLink = within(header).getByRole('link', { name: 'LTI Apps' });
         expect(ltiLink).toHaveAttribute('href', '/lti/configurations');
         expect(within(header).queryByRole('link', { name: 'Roles and permissions' })).not.toBeInTheDocument();
-        expect(axiosMock.history.get.filter(request => request.url === getReusableConfigurationsUrl())).toHaveLength(0);
+        expect(axiosMock.history.get.filter(isReusableConfigurationsRequest)).toHaveLength(0);
       });
 
       it('shows LTI Apps in Admin Tools without create-course or create-library permissions', async () => {
@@ -401,7 +403,7 @@ describe('<StudioHome />', () => {
         expect(screen.queryByRole('button', { name: 'Admin Tools' })).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Tools' })).not.toBeInTheDocument();
-        expect(axiosMock.history.get.filter(request => request.url === getReusableConfigurationsUrl())).toHaveLength(0);
+        expect(axiosMock.history.get.filter(isReusableConfigurationsRequest)).toHaveLength(0);
       });
     });
   });
