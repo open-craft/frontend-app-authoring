@@ -416,6 +416,29 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
   expect(screen.queryByText('No apps match your filters.')).not.toBeInTheDocument();
 });
 
+it('offers a way out when a direct URL opens an out-of-range page', async () => {
+  const requests = () => axiosMock.history.get.filter(request => request.url === url());
+  axiosMock.onGet(url()).reply(config => (
+    config.params.page === 2 ? [404, { detail: 'Invalid page.' }] : [200, page]
+  ));
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+    {
+      routerProps: { initialEntries: ['/lti/configurations?page=2'] },
+    },
+  );
+
+  expect(await screen.findByText(/This page is no longer available/)).toBeInTheDocument();
+  expect(screen.queryByText('No LTI apps yet.')).not.toBeInTheDocument();
+  expect(requests()[0].params).toMatchObject({ page: 2 });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Go to first page' }));
+  expect(await screen.findByText('Shared tool')).toBeInTheDocument();
+  expect(requests().at(-1)?.params).toMatchObject({ page: 1 });
+});
+
 it('keeps the stale catalog with one retry when a default or filtered refresh fails', async () => {
   let failDefault = false;
   let failFiltered = false;

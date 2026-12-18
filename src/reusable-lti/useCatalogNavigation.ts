@@ -69,7 +69,15 @@ const resolveScope = (
 };
 
 export const useCatalogNavigation = () => {
-  const [page, setPage] = useState<number | undefined>(undefined);
+  const [page, setPage] = useStateWithUrlSearchParam<number | undefined>(
+    undefined,
+    'page',
+    value => {
+      const parsed = Number(value);
+      return Number.isInteger(parsed) && parsed > 1 ? parsed : undefined;
+    },
+    value => (value !== undefined && value > 1 ? String(value) : undefined),
+  );
   const [count, setCount] = useState<number | undefined>(undefined);
   const searchFieldRef = useRef<HTMLDivElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);

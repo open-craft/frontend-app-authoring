@@ -49,12 +49,21 @@ export default function CatalogPage() {
       <h1 className="mb-4">{intl.formatMessage(messages.title)}</h1>
     </>
   );
+  const invalidPageNotice = failure?.state === 'invalidPage' ?
+    (
+      <div role="status" className="my-4">
+        <p>{intl.formatMessage(messages.invalidPage)}</p>
+        <Button onClick={() => navigation.selectPage(1)}>{intl.formatMessage(messages.firstPage)}</Button>
+      </div>
+    ) :
+    null;
   // Before the first page there is nothing to control, so a slow or denied direct visit shows the
   // status alone instead of an empty toolbar.
   if (!hasLoadedCatalog) {
     return (
       <>
         {header}
+        {invalidPageNotice}
         <CatalogStatus
           failure={failure}
           isPending={!navigation.scopeError && catalog.isPending}
@@ -91,12 +100,7 @@ export default function CatalogPage() {
       <h2 ref={navigation.resultsHeadingRef} tabIndex={-1} className="sr-only">
         {intl.formatMessage(messages.resultsHeading)}
       </h2>
-      {failure?.state === 'invalidPage' && (
-        <div role="status" className="my-4">
-          <p>{intl.formatMessage(messages.invalidPage)}</p>
-          <Button onClick={() => selectPage(1)}>{intl.formatMessage(messages.firstPage)}</Button>
-        </div>
-      )}
+      {invalidPageNotice}
       <CatalogStatus
         failure={failure}
         isPending={catalog.isPending}
