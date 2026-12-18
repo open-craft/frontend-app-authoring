@@ -19,6 +19,17 @@ export const reusableLtiQueryKeys = {
     [...reusableLtiQueryKeys.all, 'pickerCourses', pickerCoursesParameters(query)] as const,
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isDrfDetailError = (error: unknown): boolean => {
+  if (!isAxiosError(error)) {
+    return false;
+  }
+  const data: unknown = error.response?.data;
+  return isRecord(data) && typeof data.detail === 'string';
+};
+
 export function catalogFailure(error: unknown, query: CatalogQuery = {}): CatalogFailure {
   if (isConfirmedStudioSessionError(error)) {
     return { state: 'unavailable' };
@@ -28,7 +39,10 @@ export function catalogFailure(error: unknown, query: CatalogQuery = {}): Catalo
   }
   if (isAxiosError(error)) {
     if (error.response?.status === 404) {
-      return { state: (query.page ?? 1) > 1 ? 'invalidPage' : 'unsupported' };
+      if ((query.page ?? 1) > 1 && isDrfDetailError(error)) {
+        return { state: 'invalidPage' };
+      }
+      return { state: 'unsupported' };
     }
   }
   return { state: 'unavailable' };

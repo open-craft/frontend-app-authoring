@@ -419,7 +419,7 @@ it('offers a way out of an out-of-range page instead of claiming an empty catalo
 it('offers a way out when a direct URL opens an out-of-range page', async () => {
   const requests = () => axiosMock.history.get.filter(request => request.url === url());
   axiosMock.onGet(url()).reply(config => (
-    config.params.page === 2 ? [404, { detail: 'Invalid page.' }] : [200, page]
+    config.params.page === 2 ? [404, { detail: 'Página no encontrada.' }] : [200, page]
   ));
   render(
     <AdminWrapper>
@@ -437,6 +437,26 @@ it('offers a way out when a direct URL opens an out-of-range page', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Go to first page' }));
   expect(await screen.findByText('Shared tool')).toBeInTheDocument();
   expect(requests().at(-1)?.params).toMatchObject({ page: 1 });
+});
+
+it.each([
+  ['HTML', '<html>Not found</html>'],
+  ['CMS JSON', { error: 'Resource not found' }],
+  ['empty body', undefined],
+])('treats a page-2 404 without a DRF detail body as unsupported: %s', async (_label, body) => {
+  axiosMock.onGet(url()).reply(404, body);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+    {
+      routerProps: { initialEntries: ['/lti/configurations?page=2'] },
+    },
+  );
+
+  expect(await screen.findByText(/not available on this site/)).toBeInTheDocument();
+  expect(screen.queryByText(/This page is no longer available/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Go to first page' })).not.toBeInTheDocument();
 });
 
 it('keeps the stale catalog with one retry when a default or filtered refresh fails', async () => {
