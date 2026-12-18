@@ -1,4 +1,10 @@
 export { CourseCardList } from './CourseCardList';
-export { CourseListProvider, useCourseListParams } from './CourseListContext';
+export {
+  COURSE_LIST_ORDERS,
+  CourseListProvider,
+  courseListParamsDefault,
+  useCourseListParams,
+  useCourseListUrlQuery,
+} from './CourseListContext';
 export type { CourseListParams } from './CourseListContext';
 export { CourseListToolbar } from './CourseListToolbar';

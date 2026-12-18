@@ -15,8 +15,8 @@ export const CardItem: React.FC<CardItemProps> = (props) => {
   } = studioHomeData || {};
   const showRerunLink = Boolean(
     allowCourseReruns
-    && rerunCreatorStatus
-    && courseCreatorStatus === COURSE_CREATOR_STATES.granted,
+      && rerunCreatorStatus
+      && courseCreatorStatus === COURSE_CREATOR_STATES.granted,
   );
   return <GenericCardItem {...props} showRerunLink={props.showRerunLink ?? showRerunLink} />;
 };

@@ -52,7 +52,7 @@ async function getHeaderElement(): Promise<HTMLElement> {
 
 const renderComponent = () => render(<StudioHome />, { path: '/home' });
 
-const isReusableConfigurationsRequest = (request: { url?: string }) =>
+const isReusableConfigurationsRequest = (request: { url?: string; }) =>
   request.url?.endsWith('/api/lti_consumer/v1/configurations/') ?? false;
 
 describe('<StudioHome />', () => {

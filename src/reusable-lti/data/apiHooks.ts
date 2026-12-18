@@ -79,15 +79,16 @@ export const usePickerCourses = (
     retry: false,
   });
 
-export const usePickerCourseList = (params: CourseListParams) => usePickerCourses(
-  {
-    search: params.search || undefined,
-    status: params.activeOnly ? 'active' : params.archivedOnly ? 'archived' : undefined,
-    ordering: params.order as PickerOrdering,
-    page: params.currentPage,
-  },
-  { keepPreviousData: true },
-);
+export const usePickerCourseList = (params: CourseListParams) =>
+  usePickerCourses(
+    {
+      search: params.search || undefined,
+      status: params.activeOnly ? 'active' : params.archivedOnly ? 'archived' : undefined,
+      ordering: params.order as PickerOrdering,
+      page: params.currentPage,
+    },
+    { keepPreviousData: true },
+  );
 
 /** Returns detail with its one-time credentials; invalidates lists instead of inserting detail into them. */
 export const useCreateReusableConfiguration = () => {

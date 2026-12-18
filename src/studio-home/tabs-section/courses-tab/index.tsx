@@ -71,8 +71,8 @@ const CardList = ({
   } = studioHomeData || {};
   const showRerunLink = Boolean(
     allowCourseReruns
-    && rerunCreatorStatus
-    && courseCreatorStatus === COURSE_CREATOR_STATES.granted,
+      && rerunCreatorStatus
+      && courseCreatorStatus === COURSE_CREATOR_STATES.granted,
   );
 
   const isNotFilteringCourses = !isFiltered && !isLoading;
