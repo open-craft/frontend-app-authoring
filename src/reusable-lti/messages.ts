@@ -41,11 +41,6 @@ export default defineMessages({
     defaultMessage: 'Retry',
     description: 'Button to retry a failed catalog request.',
   },
-  entryUnavailable: {
-    id: 'reusable-lti.entryUnavailable',
-    defaultMessage: 'Reusable LTI configurations (temporarily unavailable)',
-    description: 'Disabled catalog entry while the CMS request has a transient failure.',
-  },
   search: {
     id: 'reusable-lti.search',
     defaultMessage: 'Search apps',
@@ -121,11 +116,6 @@ export default defineMessages({
     defaultMessage: 'Recently Added',
     description: 'Sort configurations by newest creation date.',
   },
-  name: {
-    id: 'reusable-lti.name',
-    defaultMessage: 'Name',
-    description: 'Configuration name label.',
-  },
   unnamedConfiguration: {
     id: 'reusable-lti.unnamedConfiguration',
     defaultMessage: 'Unnamed configuration',
@@ -176,11 +166,6 @@ export default defineMessages({
     defaultMessage: 'Grid view',
     description: 'Button to display configurations as cards.',
   },
-  context: {
-    id: 'reusable-lti.context',
-    defaultMessage: 'Context',
-    description: 'Creation scope shown for a reusable configuration.',
-  },
   contextTooltipCourse: {
     id: 'reusable-lti.contextTooltipCourse',
     defaultMessage: 'Configured for course: {name}',
@@ -200,16 +185,6 @@ export default defineMessages({
     id: 'reusable-lti.createdAt',
     defaultMessage: 'Created on',
     description: 'Accessible label and tooltip for a configuration creation date shown without a visible label.',
-  },
-  updatedAt: {
-    id: 'reusable-lti.updatedAt',
-    defaultMessage: 'Updated',
-    description: 'Last modification timestamp of a reusable configuration.',
-  },
-  dates: {
-    id: 'reusable-lti.dates',
-    defaultMessage: 'Dates',
-    description: 'Compact metadata column combining created and updated timestamps.',
   },
   needsConfiguration: {
     id: 'reusable-lti.needsConfiguration',
@@ -260,11 +235,6 @@ export default defineMessages({
     id: 'reusable-lti.searchCourseRuns',
     defaultMessage: 'Search course runs',
     description: 'Search field label inside the course run menu and picker dialog.',
-  },
-  noOrganizations: {
-    id: 'reusable-lti.noOrganizations',
-    defaultMessage: 'No organizations available.',
-    description: 'Empty state in the organization scope picker.',
   },
   noCourseRuns: {
     id: 'reusable-lti.noCourseRuns',
