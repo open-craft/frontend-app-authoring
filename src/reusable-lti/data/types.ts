@@ -6,12 +6,11 @@ export type AgsMode = 'disabled' | 'declarative' | 'programmatic';
 
 export type ToolKeyMode = 'public_key' | 'keyset_url';
 
-export interface CatalogRow {
+interface ConfigurationMetadata {
   configId: string;
   name: string | null;
-  nameDuplicate: boolean;
   isActive: boolean;
-  description?: string | null;
+  description: string;
   version: LtiVersion | null;
   createdAt: string;
   updatedAt: string;
@@ -20,6 +19,10 @@ export interface CatalogRow {
   agsMode: AgsMode;
   nrpsEnabled: boolean;
   context: ConfigurationContext | null;
+}
+
+export interface CatalogRow extends ConfigurationMetadata {
+  nameDuplicate: boolean;
 }
 
 export interface PlacementDefaults {
@@ -45,8 +48,7 @@ export interface Privacy {
   requireUserConfirmation: boolean;
 }
 
-export interface ConfigurationDetail extends CatalogRow, PlacementDefaults {
-  description: string;
+export interface ConfigurationDetail extends ConfigurationMetadata, PlacementDefaults {
   launchUrl: string | null;
   oidcUrl: string | null;
   redirectUris: string[];

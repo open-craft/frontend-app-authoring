@@ -38,35 +38,14 @@ export function catalogParameters(query: CatalogQuery = {}) {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const CONTEXT_KINDS = new Set<unknown>(['course', 'organization', 'site']);
-
-/**
- * Only checks the few raw fields the catalog cannot degrade: the id identifies the row, a present
- * name is trimmed, and the context kind selects its label and icon.
- */
-const hasRenderableCatalogFields = (value: unknown) =>
-  isRecord(value)
-  && typeof value.config_id === 'string'
-  && (value.name == null || typeof value.name === 'string')
-  && typeof value.name_duplicate === 'boolean'
-  && typeof value.is_active === 'boolean'
-  && (value.description == null || typeof value.description === 'string')
-  && (value.context == null || (isRecord(value.context) && CONTEXT_KINDS.has(value.context.type)));
-
 export class MalformedResponseError extends Error {}
 
 export async function getReusableConfigurations(query: CatalogQuery = {}): Promise<CatalogPage> {
   const { data } = await getAuthenticatedHttpClient().get(getReusableConfigurationsUrl(), {
     params: catalogParameters(query),
   });
-  // A CMS 200 can still be HTML (e.g. a sign-in page), lack the results the page needs, or
-  // carry a row the table cannot render.
-  if (
-    !isRecord(data)
-    || typeof data.count !== 'number'
-    || !Array.isArray(data.results)
-    || !data.results.every(hasRenderableCatalogFields)
-  ) {
+  // A CMS 200 can still be HTML (e.g. a sign-in page) or lack the results the page needs.
+  if (!isRecord(data) || typeof data.count !== 'number' || !Array.isArray(data.results)) {
     throw new MalformedResponseError('Unexpected reusable configuration catalog response');
   }
   return camelCaseObject(data) as CatalogPage;

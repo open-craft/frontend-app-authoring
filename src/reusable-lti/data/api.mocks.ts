@@ -3,6 +3,7 @@ export const row = {
   name: 'Shared tool',
   name_duplicate: false,
   is_active: true,
+  description: '',
   version: 'lti_1p3',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -12,11 +13,11 @@ export const row = {
   nrps_enabled: false,
   context: { type: 'site' },
 };
+const { name_duplicate: _nameDuplicate, ...detailRow } = row;
 export const page = { count: 1, next: null, previous: null, results: [row] };
 export const empty = { count: 0, next: null, previous: null, results: [] };
 export const detail = {
-  ...row,
-  description: '',
+  ...detailRow,
   launch_url: 'https://tool.example/launch',
   oidc_url: 'https://tool.example/login',
   redirect_uris: [],

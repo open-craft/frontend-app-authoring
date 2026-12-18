@@ -94,7 +94,7 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
       { isActive: false },
     ],
   });
-  expect(result.results[1]).not.toHaveProperty('description');
+  expect(result.results[1].description).toBe('');
   expect(result.results[3].name).toBeNull();
   expect(result.results[4].nameDuplicate).toBe(true);
   expect(result.results[5].isActive).toBe(false);
@@ -107,28 +107,13 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
   expect(axiosMock.history.get[1].params).not.toHaveProperty('status');
 });
 
-it('rejects a catalog row missing name_duplicate or is_active', async () => {
-  const missingNameDuplicate = { ...row } as Partial<typeof row>;
-  delete missingNameDuplicate.name_duplicate;
-  const missingIsActive = { ...row } as Partial<typeof row>;
-  delete missingIsActive.is_active;
-  for (const incompleteRow of [missingNameDuplicate, missingIsActive]) {
-    axiosMock.onGet(url()).replyOnce(200, { ...page, results: [incompleteRow] });
-    await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
-  }
-});
-
 it.each([
-  ['a bare object row', [{}]],
-  ['a non-object row', ['not a row']],
-  ['a non-string id', [{ ...row, config_id: 42 }]],
-  ['a non-string name', [{ ...row, name: 42 }]],
-  ['a non-boolean name_duplicate', [{ ...row, name_duplicate: 'yes' }]],
-  ['a non-boolean is_active', [{ ...row, is_active: 'yes' }]],
-  ['a non-string description', [{ ...row, description: 42 }]],
-  ['an unknown context kind', [{ ...row, context: { type: 'school' } }]],
-])('rejects catalog rows that cannot be rendered: %s', async (_label, results) => {
-  axiosMock.onGet(url()).replyOnce(200, { ...page, results });
+  ['a non-object page', null],
+  ['a non-numeric count', { ...page, count: '1' }],
+  ['missing results', { ...page, results: undefined }],
+  ['wrong results', { ...page, results: {} }],
+])('rejects malformed catalog envelopes: %s', async (_label, body) => {
+  axiosMock.onGet(url()).replyOnce(200, body);
   await expect(getReusableConfigurations()).rejects.toBeInstanceOf(MalformedResponseError);
 });
 

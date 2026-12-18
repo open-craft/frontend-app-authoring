@@ -25,7 +25,7 @@ beforeEach(() => {
 it('shows the owner fallback in list and grid views and the site label in grid view', () => {
   const longName = 'A long LTI app name that wraps across multiple lines in the grid card header';
   const longNameRow: CatalogRow = { ...baseRow, name: longName };
-  const siteRow: CatalogRow = { ...longNameRow, description: undefined, context: { type: 'site' } };
+  const siteRow: CatalogRow = { ...longNameRow, description: '', context: { type: 'site' } };
   const { rerender } = render(<CatalogResults rows={[baseRow]} view="list" />);
 
   expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
