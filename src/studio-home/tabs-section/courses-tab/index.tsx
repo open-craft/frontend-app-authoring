@@ -1,19 +1,17 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 import {
   Icon,
   Row,
-  Pagination,
   Alert,
   Button,
-  Form,
 } from '@openedx/paragon';
 import { Error } from '@openedx/paragon/icons';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { COURSE_CREATOR_STATES } from '@src/constants';
 import { type Course } from '@src/studio-home/data/api';
-import { useStudioHomeData } from '@src/studio-home/data/apiHooks';
-import { CardItem } from '@src/studio-home/card-item';
+import { studioHomeQueryKeys, useStudioHomeData } from '@src/studio-home/data/apiHooks';
 import CollapsibleStateWithAction from '@src/studio-home/collapsible-state-with-action';
 import ProcessingCourses from '@src/studio-home/processing-courses';
 import { LoadingSpinner } from '@src/generic/Loading';
@@ -21,19 +19,39 @@ import AlertMessage from '@src/generic/alert-message';
 import messages from '../messages';
 import CoursesFilters from './courses-filters';
 import ContactAdministrator from './contact-administrator';
+import { CourseCardList } from './CourseCardList';
 import './index.scss';
 import { useCourseImportFilter } from './courses-filters/courses-imported-filter-modal/context';
 import { useCourseList, useCourseListParams } from './CourseListContext';
+
+export { CourseCardList } from './CourseCardList';
+export { CourseListProvider, useCourseListParams } from './CourseListContext';
 
 export interface MigrationStatusProps {
   courseId: string;
 }
 
+export const CourseListToolbar = ({ isLoading, length, total }: {
+  isLoading: boolean;
+  length?: number;
+  total?: number;
+}) => {
+  const intl = useIntl();
+  return (
+    <div className="d-flex flex-row flex-wrap align-items-center justify-content-between my-4">
+      <CoursesFilters isLoading={isLoading} />
+      <p data-testid="pagination-info" className="my-0">
+        {intl.formatMessage(messages.coursesPaginationInfo, { length, total })}
+      </p>
+    </div>
+  );
+};
+
 interface CardListProps {
   courses?: Course[];
   numPages?: number;
   currentPage: number;
-  handlePageSelected: (page: any) => void;
+  handlePageSelected: (page: number) => void;
   handleCleanFilters: () => void;
   onClickCard?: (courseId: string) => void;
   isLoading: boolean;
@@ -41,7 +59,6 @@ interface CardListProps {
   hasAbilityToCreateCourse?: boolean;
   showNewCourseContainer?: boolean;
   onClickNewCourse?: () => void;
-  inSelectMode?: boolean;
   selectedCourseId?: string;
   migrationStatusWidget?: React.ComponentType<MigrationStatusProps>;
 }
@@ -58,7 +75,6 @@ const CardList = ({
   hasAbilityToCreateCourse = false,
   showNewCourseContainer = false,
   onClickNewCourse = () => {},
-  inSelectMode = false,
   selectedCourseId,
   migrationStatusWidget,
 }: CardListProps) => {
@@ -69,54 +85,30 @@ const CardList = ({
   const hasCourses = !!courses && courses.length > 0;
   const MigrationStatusWidget = migrationStatusWidget;
 
+  const cards = (courses ?? []).map(course => ({
+    id: course.courseKey,
+    displayName: course.displayName,
+    org: course.displayOrg || course.org,
+    number: course.displayNumber || course.number,
+    run: course.run,
+    lmsLink: course.lmsLink,
+    rerunLink: course.rerunLink,
+    url: course.url,
+    subtitleBeforeWidget: MigrationStatusWidget ? <MigrationStatusWidget courseId={course.courseKey} /> : null,
+  }));
+
   return (
     <>
       {hasCourses ?
         (
-          <>
-            {courses.map(
-              ({
-                courseKey,
-                displayName,
-                lmsLink,
-                org,
-                displayOrg,
-                rerunLink,
-                number,
-                displayNumber,
-                run,
-                url,
-              }) => (
-                <CardItem
-                  key={courseKey}
-                  courseKey={courseKey}
-                  onClick={() => onClickCard?.(courseKey)}
-                  itemId={courseKey}
-                  displayName={displayName}
-                  lmsLink={lmsLink}
-                  rerunLink={rerunLink}
-                  org={displayOrg || org}
-                  number={displayNumber || number}
-                  run={run}
-                  url={url}
-                  selectMode={inSelectMode ? 'single' : undefined}
-                  selectPosition={inSelectMode ? 'card' : undefined}
-                  isSelected={inSelectMode && selectedCourseId === courseKey}
-                  subtitleBeforeWidget={MigrationStatusWidget && <MigrationStatusWidget courseId={courseKey} />}
-                />
-              ),
-            )}
-
-            {numPages > 1 && (
-              <Pagination
-                className="d-flex justify-content-center w-100"
-                paginationLabel="pagination navigation"
-                pageCount={numPages}
-                currentPage={currentPage}
-                onPageSelect={handlePageSelected}
-              />
-            )}
-          </>
+          <CourseCardList
+            courses={cards}
+            numPages={numPages}
+            currentPage={currentPage}
+            onPageChange={handlePageSelected}
+            selectedId={selectedCourseId}
+            onSelect={onClickCard}
+          />
         ) :
         (!optimizationEnabled && isNotFilteringCourses && (
           <ContactAdministrator
@@ -185,7 +177,15 @@ export const CoursesList: React.FC<Props> = ({
     isFiltered,
     updateParams,
     resetParams,
+    paramsVersion,
   } = useCourseListParams();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    // Like the Redux code this replaces, reload the v2 list each time its parameters are set,
+    // also to values whose page was shown before. Cached pages stay on screen meanwhile.
+    queryClient.invalidateQueries({ queryKey: studioHomeQueryKeys.allCoursesV2() }, { cancelRefetch: false });
+  }, [paramsVersion, queryClient]);
   const hasAbilityToCreateCourse = courseCreatorStatus === COURSE_CREATOR_STATES.granted;
   const showCollapsible = [
     COURSE_CREATOR_STATES.denied,
@@ -199,7 +199,6 @@ export const CoursesList: React.FC<Props> = ({
     && inProcessCourseActions.length > 0;
 
   const isLoading = isFetching;
-  const inSelectMode = handleSelect !== undefined;
 
   const handlePageSelected = (page: number) => {
     updateParams({ currentPage: page });
@@ -229,36 +228,25 @@ export const CoursesList: React.FC<Props> = ({
       (
         <div className="courses-tab-container">
           {showProcessingCourses && <ProcessingCourses courses={inProcessCourseActions} />}
-          <div className="d-flex flex-row align-items-center justify-content-between my-4">
-            <CoursesFilters isLoading={isLoading} />
-            <p data-testid="pagination-info" className="my-0">
-              {intl.formatMessage(messages.coursesPaginationInfo, {
-                length: courses?.length,
-                total: courseListData?.count,
-              })}
-            </p>
-          </div>
-          {inSelectMode ?
+          <CourseListToolbar
+            isLoading={isLoading}
+            length={courses?.length}
+            total={courseListData?.count}
+          />
+          {handleSelect !== undefined ?
             (
-              <Form.RadioSet
-                name="select-courses"
-                value={selectedCourseId}
-                onChange={(e) => handleSelect(e.target.value)}
-              >
-                <CardList
-                  courses={courses}
-                  numPages={courseListData?.numPages}
-                  currentPage={currentPage}
-                  onClickCard={handleSelect}
-                  handlePageSelected={handlePageSelected}
-                  handleCleanFilters={resetParams}
-                  isLoading={isLoading}
-                  isFiltered={isFiltered}
-                  inSelectMode
-                  selectedCourseId={selectedCourseId}
-                  migrationStatusWidget={cardMigrationStatusWidget}
-                />
-              </Form.RadioSet>
+              <CardList
+                courses={courses}
+                numPages={courseListData?.numPages}
+                currentPage={currentPage}
+                onClickCard={handleSelect}
+                handlePageSelected={handlePageSelected}
+                handleCleanFilters={resetParams}
+                isLoading={isLoading}
+                isFiltered={isFiltered}
+                selectedCourseId={selectedCourseId}
+                migrationStatusWidget={cardMigrationStatusWidget}
+              />
             ) :
             (
               <CardList

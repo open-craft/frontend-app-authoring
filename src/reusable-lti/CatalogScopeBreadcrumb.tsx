@@ -4,8 +4,9 @@ import { useIntl } from '@edx/frontend-platform/i18n';
 import { usePickerCourses } from './data/apiHooks';
 import { CatalogScope, CourseRunScopeOption } from './data/types';
 import CourseRunPickerDialog from './CourseRunPickerDialog';
-import { SEARCH_DEBOUNCE_MS } from './scopeOptions';
 import messages from './messages';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 function ScopeOptionsStatus({ isPending, isError, onRetry }: {
   isPending: boolean;

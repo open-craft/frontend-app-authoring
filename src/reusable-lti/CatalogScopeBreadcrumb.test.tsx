@@ -354,18 +354,18 @@ it('browses all course runs in a searchable fullscreen-toggle dialog and selects
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
 
   const dialog = await screen.findByRole('dialog', { name: 'Select Course Run' });
-  expect(await within(dialog).findByRole('button', { name: /Introduction to Programming/ })).toBeInTheDocument();
-  expect(within(dialog).getByRole('button', { name: /Biology Foundations/ })).toBeInTheDocument();
-  expect(await within(dialog).findByText('3 course runs')).toBeInTheDocument();
+  expect(await within(dialog).findByRole('radio', { name: /Introduction to Programming/ })).toBeInTheDocument();
+  expect(within(dialog).getByRole('radio', { name: /Biology Foundations/ })).toBeInTheDocument();
+  expect(await within(dialog).findByText('Showing 3 of 3')).toBeInTheDocument();
 
-  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Search course runs' }), 'MITx');
+  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'search' }), 'MITx');
   await waitFor(() =>
     expect(
-      within(dialog).queryByRole('button', { name: /Introduction to Programming/ }),
+      within(dialog).queryByRole('radio', { name: /Introduction to Programming/ }),
     ).not.toBeInTheDocument()
   );
-  expect(within(dialog).getByRole('button', { name: /Biology Foundations/ })).toBeInTheDocument();
-  expect(await within(dialog).findByText('1 course run')).toBeInTheDocument();
+  expect(within(dialog).getByRole('radio', { name: /Biology Foundations/ })).toBeInTheDocument();
+  expect(await within(dialog).findByText('Showing 1 of 1')).toBeInTheDocument();
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Toggle Fullscreen' }));
   expect(within(dialog).getByRole('button', { name: 'Toggle Fullscreen' })).toHaveAttribute('aria-pressed', 'true');
@@ -382,8 +382,8 @@ it('browses all course runs in a searchable fullscreen-toggle dialog and selects
   await userEvent.click(within(scopeNav).getByRole('button', { name: 'Course run' }));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Browse all course runs…' }));
   const picker = await screen.findByRole('dialog', { name: 'Select Course Run' });
-  await userEvent.type(within(picker).getByRole('searchbox', { name: 'Search course runs' }), 'Biology');
-  await userEvent.click(await within(picker).findByRole('button', { name: /Biology Foundations/ }));
+  await userEvent.type(within(picker).getByRole('searchbox', { name: 'search' }), 'Biology');
+  await userEvent.click(await within(picker).findByRole('radio', { name: /Biology Foundations/ }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument());
   const catalogRequests = axiosMock.history.get.filter(request => request.url === url());
   expect(catalogRequests.at(-1)?.params).toMatchObject({
@@ -481,37 +481,39 @@ it('filters by active or archived runs and sorts by name or creation date with u
   const dialog = await screen.findByRole('dialog', { name: 'Select Course Run' });
   const cardTitles = () =>
     within(dialog)
-      .getAllByRole('button', { name: /Course/ })
-      .map(button => button.textContent?.match(/(Alpha|Beta|Gamma|Archived) Course/)?.[0]);
+      .getAllByRole('radio', { name: /Course$/ })
+      .map(radio => radio.getAttribute('aria-label'));
 
-  expect(within(dialog).getByRole('button', { name: 'Filter course runs: Active' })).toBeInTheDocument();
-  expect(within(dialog).getByRole('button', { name: 'Sort course runs: Name A-Z' })).toBeInTheDocument();
+  const typeMenu = () => within(dialog).getByTestId('dropdown-toggle-course-type-menu');
+  const orderMenu = () => within(dialog).getByTestId('dropdown-toggle-courses-order-menu');
+  expect(typeMenu()).toHaveTextContent('Active');
+  expect(orderMenu()).toHaveTextContent('Name A-Z');
   await waitFor(() => expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']));
-  expect(await within(dialog).findByText('3 course runs')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Showing 3 of 3')).toBeInTheDocument();
 
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Filter course runs: Active' }));
-  expect(within(dialog).getByRole('menuitemradio', { name: 'Active' })).toHaveAttribute('aria-checked', 'true');
-  expect(within(dialog).getByRole('menuitemradio', { name: 'Archived' })).toHaveAttribute('aria-checked', 'false');
-  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Archived' }));
+  await userEvent.click(typeMenu());
+  await userEvent.click(within(dialog).getByTestId('item-menu-archived-courses'));
   await waitFor(() => expect(cardTitles()).toEqual(['Archived Course']));
-  expect(await within(dialog).findByText('1 course run')).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Filter course runs: Archived' }));
-  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Active' }));
+  expect(await within(dialog).findByText('Showing 1 of 1')).toBeInTheDocument();
+  expect(typeMenu()).toHaveTextContent('Archived');
+  await userEvent.click(typeMenu());
+  await userEvent.click(within(dialog).getByTestId('item-menu-active-courses'));
   await waitFor(() => expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']));
 
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Name A-Z' }));
-  expect(within(dialog).getByRole('menuitemradio', { name: 'Name A-Z' })).toHaveAttribute('aria-checked', 'true');
-  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Newest' }));
+  await userEvent.click(orderMenu());
+  await userEvent.click(within(dialog).getByTestId('item-menu-newest-courses'));
   await waitFor(() => expect(cardTitles()).toEqual(['Beta Course', 'Gamma Course', 'Alpha Course']));
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Newest' }));
-  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Oldest' }));
+  expect(orderMenu()).toHaveTextContent('Newest');
+  await userEvent.click(orderMenu());
+  await userEvent.click(within(dialog).getByTestId('item-menu-oldest-courses'));
   await waitFor(() => expect(cardTitles()).toEqual(['Gamma Course', 'Beta Course', 'Alpha Course']));
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Oldest' }));
-  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Name Z-A' }));
+  expect(orderMenu()).toHaveTextContent('Oldest');
+  await userEvent.click(orderMenu());
+  await userEvent.click(within(dialog).getByTestId('item-menu-za-courses'));
   await waitFor(() => expect(cardTitles()).toEqual(['Gamma Course', 'Beta Course', 'Alpha Course']));
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Sort course runs: Name Z-A' }));
-  expect(within(dialog).getByRole('menuitemradio', { name: 'Oldest' })).toHaveAttribute('aria-checked', 'false');
-  await userEvent.click(within(dialog).getByRole('menuitemradio', { name: 'Name A-Z' }));
+  expect(orderMenu()).toHaveTextContent('Name Z-A');
+  await userEvent.click(orderMenu());
+  await userEvent.click(within(dialog).getByTestId('item-menu-az-courses'));
   await waitFor(() => expect(cardTitles()).toEqual(['Alpha Course', 'Beta Course', 'Gamma Course']));
 });
 

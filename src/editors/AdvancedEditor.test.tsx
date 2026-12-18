@@ -10,7 +10,7 @@ import {
   fireEvent,
 } from '../testUtils';
 import { LibraryBlock } from '../library-authoring/LibraryBlock';
-import messages from './messages';
+import modalHeaderActionsMessages from '../generic/modal-header-actions/messages';
 import AdvancedEditor from './AdvancedEditor';
 
 jest.mock('./containers/EditorContainer', () => ({
@@ -116,7 +116,7 @@ describe('AdvancedEditor', () => {
     );
 
     const toggleButton = await screen.findByRole('button', {
-      name: messages.advancedEditorFullscreenButtonAlt.defaultMessage,
+      name: modalHeaderActionsMessages.toggleFullscreen.defaultMessage,
     });
     await user.click(toggleButton);
 

@@ -276,65 +276,10 @@ export default defineMessages({
     defaultMessage: 'No matching course runs',
     description: 'Empty state after searching or filtering the course run menu or dialog.',
   },
-  courseRunCount: {
-    id: 'reusable-lti.courseRunCount',
-    defaultMessage: '{count, plural, one {# course run} other {# course runs}}',
-    description: 'Number of matching course runs shown in the Select Course Run dialog.',
-  },
-  toggleFullscreen: {
-    id: 'reusable-lti.toggleFullscreen',
-    defaultMessage: 'Toggle Fullscreen',
-    description: 'Accessible label for the dialog fullscreen toggle.',
-  },
-  closeDialog: {
-    id: 'reusable-lti.closeDialog',
-    defaultMessage: 'Close',
-    description: 'Accessible label for closing the Select Course Run dialog.',
-  },
   cancel: {
     id: 'reusable-lti.cancel',
     defaultMessage: 'Cancel',
     description: 'Button that closes the Select Course Run dialog without selecting a run.',
-  },
-  filterCourseRuns: {
-    id: 'reusable-lti.filterCourseRuns',
-    defaultMessage: 'Filter course runs',
-    description: 'Accessible label for the course run active/archived filter.',
-  },
-  sortCourseRuns: {
-    id: 'reusable-lti.sortCourseRuns',
-    defaultMessage: 'Sort course runs',
-    description: 'Accessible label for the course run sort menu.',
-  },
-  activeRuns: {
-    id: 'reusable-lti.activeRuns',
-    defaultMessage: 'Active',
-    description: 'Course run filter option for runs that have not ended.',
-  },
-  archivedRuns: {
-    id: 'reusable-lti.archivedRuns',
-    defaultMessage: 'Archived',
-    description: 'Course run filter option for ended course runs.',
-  },
-  sortNameAsc: {
-    id: 'reusable-lti.sortNameAsc',
-    defaultMessage: 'Name A-Z',
-    description: 'Course run sort option by name ascending.',
-  },
-  sortNameDesc: {
-    id: 'reusable-lti.sortNameDesc',
-    defaultMessage: 'Name Z-A',
-    description: 'Course run sort option by name descending.',
-  },
-  sortNewest: {
-    id: 'reusable-lti.sortNewest',
-    defaultMessage: 'Newest',
-    description: 'Course run sort option by most recent creation date.',
-  },
-  sortOldest: {
-    id: 'reusable-lti.sortOldest',
-    defaultMessage: 'Oldest',
-    description: 'Course run sort option by oldest creation date.',
   },
   loadingScopeOptions: {
     id: 'reusable-lti.loadingScopeOptions',

@@ -2,15 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 
-import { studioHomeQueryKeys, useStudioHomeCoursesV2 } from '@src/studio-home/data/apiHooks';
+import { useStudioHomeCoursesV2 } from '@src/studio-home/data/apiHooks';
 
 /** The filters, ordering and page of the course list. */
 export interface CourseListParams {
@@ -40,6 +38,8 @@ interface CourseListContextData {
   isFiltered: boolean;
   updateParams: (update: Partial<CourseListParams>) => void;
   resetParams: () => void;
+  /** Bumped whenever the parameters are set, even to equal values, so the v2 list reloads. */
+  paramsVersion: number;
 }
 
 const CourseListContext = createContext<CourseListContextData | undefined>(undefined);
@@ -104,17 +104,7 @@ export const CourseListProvider = ({ children, initialParams, paramsInUrl = fals
   const [searchParams, setSearchParams] = useSearchParams();
   const urlParams = useMemo(() => paramsFromUrl(searchParams, defaultsRef.current), [searchParams]);
   const params = paramsInUrl ? urlParams : localParams;
-  // Counts the times the parameters were set, since each one reloads the list.
-  const [changeCount, setChangeCount] = useState(0);
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    // Like the Redux code this replaces, reload the course list each time a page showing it is
-    // opened (a course may have been renamed or created since), and each time its parameters are
-    // set, also to values whose page was shown before. Cached pages stay on screen meanwhile.
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    queryClient.invalidateQueries({ queryKey: studioHomeQueryKeys.allCoursesV2() }, { cancelRefetch: false });
-  }, [changeCount]);
+  const [paramsVersion, setParamsVersion] = useState(0);
 
   // `setSearchParams()` and the parameters it starts from change with each URL. Reading the latest
   // ones from a ref keeps the setters below stable, and safe to call from a debounced callback.
@@ -128,7 +118,7 @@ export const CourseListProvider = ({ children, initialParams, paramsInUrl = fals
     } else {
       setLocalParams(getNext);
     }
-    setChangeCount((count) => count + 1);
+    setParamsVersion((count) => count + 1);
   }, [paramsInUrl]);
 
   const updateParams = useCallback((update: Partial<CourseListParams>) => {
@@ -147,7 +137,8 @@ export const CourseListProvider = ({ children, initialParams, paramsInUrl = fals
     isFiltered,
     updateParams,
     resetParams,
-  }), [params, isFiltered, updateParams, resetParams]);
+    paramsVersion,
+  }), [params, isFiltered, updateParams, resetParams, paramsVersion]);
 
   return (
     <CourseListContext.Provider value={value}>

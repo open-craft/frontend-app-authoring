@@ -90,11 +90,16 @@ const CoursesFilters = ({
   // A search still waiting when the list goes away must not run: it could change the URL of the next page.
   useEffect(() => () => handleSearchCoursesDebounced.cancel(), [handleSearchCoursesDebounced]);
 
+  const handleSearchSubmit = () => {
+    handleSearchCoursesDebounced.flush();
+    onSubmitSearchField?.();
+  };
+
   return (
     <div className="d-flex">
       <div className="d-flex flex-row">
         <SearchField
-          onSubmit={onSubmitSearchField}
+          onSubmit={handleSearchSubmit}
           onChange={handleSearchCoursesDebounced}
           value={inputSearchValue}
           className="mr-4"

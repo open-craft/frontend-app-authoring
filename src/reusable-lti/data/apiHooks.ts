@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { isConfirmedStudioSessionError, isStudioUnauthorizedError } from '@src/generic/studio-login-redirect';
+import { useCourseListParams } from '@src/studio-home/tabs-section/courses-tab';
 import {
   catalogParameters,
   createReusableConfiguration,
@@ -8,7 +9,7 @@ import {
   updateReusableConfiguration,
 } from './api';
 import { getPickerCourses, pickerCoursesParameters, PickerCoursesQuery } from './scopePicker';
-import { CatalogFailure, CatalogQuery, UpdateConfigurationInput } from './types';
+import { CatalogFailure, CatalogQuery, PickerOrdering, UpdateConfigurationInput } from './types';
 
 export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
@@ -63,6 +64,19 @@ export const usePickerCourses = (
     staleTime: 5 * 60_000,
     retry: false,
   });
+
+export const usePickerCourseList = () => {
+  const { params } = useCourseListParams();
+  return usePickerCourses(
+    {
+      search: params.search || undefined,
+      status: params.activeOnly ? 'active' : params.archivedOnly ? 'archived' : undefined,
+      ordering: params.order as PickerOrdering,
+      page: params.currentPage,
+    },
+    { keepPreviousData: true },
+  );
+};
 
 /** Returns detail with its one-time credentials; invalidates lists instead of inserting detail into them. */
 export const useCreateReusableConfiguration = () => {
