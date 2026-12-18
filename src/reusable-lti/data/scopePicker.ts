@@ -1,27 +1,31 @@
 import { getConfig } from '@edx/frontend-platform';
 import { getAuthenticatedHttpClient } from '@edx/frontend-platform/auth';
 import { MalformedResponseError } from './api';
-import { CourseRunScopeOption } from './types';
+import { CourseRunScopeOption, PickerOrdering } from './types';
 
-export interface ReusableLtiScopes {
-  orgs: string[];
-  runs: CourseRunScopeOption[];
+export interface PickerCoursesQuery {
+  courseKey?: string;
+  org?: string;
+  search?: string;
+  status?: 'active' | 'archived';
+  ordering?: PickerOrdering;
+  page?: number;
+  pageSize?: number;
 }
 
-export const getReusableLtiScopesUrl = () =>
-  `${getConfig().STUDIO_BASE_URL}/api/lti_consumer/v1/configurations/scopes/`;
+export interface PickerCoursesPage {
+  orgs: string[];
+  courses: CourseRunScopeOption[];
+  count: number;
+  numPages: number;
+}
+
+export const getPickerCoursesUrl = () => `${getConfig().STUDIO_BASE_URL}/api/contentstore/v4/home/courses/`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim());
-
-const parseOrganizations = (value: unknown): string[] => {
-  if (!Array.isArray(value) || !value.every(isNonEmptyString)) {
-    throw new MalformedResponseError('Unexpected reusable LTI scope organization');
-  }
-  return value;
-};
 
 const isNullableIsoDate = (value: unknown): value is string | null =>
   value === null || (typeof value === 'string' && !Number.isNaN(Date.parse(value)));
@@ -31,24 +35,23 @@ const parseCourseRun = (value: unknown): CourseRunScopeOption => {
     !isRecord(value)
     || !isNonEmptyString(value.course_key)
     || !isNonEmptyString(value.org)
-    || !isNonEmptyString(value.course)
+    || !isNonEmptyString(value.number)
     || !isNonEmptyString(value.run)
     || typeof value.display_name !== 'string'
     || typeof value.is_active !== 'boolean'
     || !isNullableIsoDate(value.created)
   ) {
-    throw new MalformedResponseError('Unexpected reusable LTI scope course run');
+    throw new MalformedResponseError('Unexpected Studio course result');
   }
   const displayName = value.display_name.trim();
-  // Backend falls back to the raw key when platform metadata is unavailable; show a readable fallback instead.
   const label = displayName && displayName !== value.course_key
     ? displayName
-    : `${value.course} · ${value.run}`;
+    : `${value.number} · ${value.run}`;
   return {
     value: value.course_key,
     label,
     org: value.org,
-    course: value.course,
+    course: value.number,
     run: value.run,
     displayName: label,
     isActive: value.is_active,
@@ -56,20 +59,43 @@ const parseCourseRun = (value: unknown): CourseRunScopeOption => {
   };
 };
 
-/**
- * Poll the exact backend scopes contract; org narrows only the course runs.
- * The future human run metadata and active/archived fields belong here when delivered.
- */
-export async function getReusableLtiScopes(org?: string): Promise<ReusableLtiScopes> {
-  const { data } = await getAuthenticatedHttpClient().get(
-    getReusableLtiScopesUrl(),
-    org ? { params: { org } } : undefined,
-  );
-  if (!isRecord(data) || !Array.isArray(data.runs)) {
-    throw new MalformedResponseError('Unexpected reusable LTI scopes response');
+export function pickerCoursesParameters(query: PickerCoursesQuery = {}) {
+  return {
+    picker: true,
+    ...(query.courseKey ? { course_key: query.courseKey } : {}),
+    ...(query.org ? { org: query.org } : {}),
+    ...(query.search ? { search: query.search } : {}),
+    ...(query.status === 'active'
+      ? { active_only: true }
+      : query.status === 'archived'
+      ? { archived_only: true }
+      : {}),
+    ...(query.ordering ? { ordering: query.ordering } : {}),
+    page: query.page ?? 1,
+    ...(query.pageSize ? { page_size: query.pageSize } : {}),
+  };
+}
+
+export async function getPickerCourses(query: PickerCoursesQuery = {}): Promise<PickerCoursesPage> {
+  const { data } = await getAuthenticatedHttpClient().get(getPickerCoursesUrl(), {
+    params: pickerCoursesParameters(query),
+  });
+  if (!isRecord(data) || typeof data.count !== 'number' || typeof data.num_pages !== 'number') {
+    throw new MalformedResponseError('Unexpected Studio course picker response');
+  }
+  const { results } = data;
+  if (
+    !isRecord(results)
+    || !Array.isArray(results.courses)
+    || !Array.isArray(results.visible_orgs)
+    || !results.visible_orgs.every(isNonEmptyString)
+  ) {
+    throw new MalformedResponseError('Unexpected Studio course picker response');
   }
   return {
-    orgs: parseOrganizations(data.orgs),
-    runs: data.runs.map(parseCourseRun),
+    orgs: results.visible_orgs as string[],
+    courses: results.courses.map(parseCourseRun),
+    count: data.count,
+    numPages: data.num_pages,
   };
 }

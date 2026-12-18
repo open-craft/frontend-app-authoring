@@ -30,7 +30,22 @@ export default function CatalogPage() {
   }
   const header = (
     <>
-      <CatalogScopeBreadcrumb scope={navigation.scope} onChangeScope={navigation.changeScope} />
+      <CatalogScopeBreadcrumb
+        scope={navigation.scope}
+        onChangeScope={navigation.changeScope}
+        orgs={navigation.orgs}
+        orgsPending={navigation.orgsPending}
+        orgsError={navigation.orgsError}
+        onRetryOrgs={navigation.retryScope}
+      />
+      {navigation.scopeError && (
+        <div role="alert" className="my-3">
+          <p className="mb-1 text-danger">{intl.formatMessage(messages.scopeOptionsError)}</p>
+          <Button size="sm" variant="link" className="p-0" onClick={navigation.retryScope}>
+            {intl.formatMessage(messages.retry)}
+          </Button>
+        </div>
+      )}
       <h1 className="mb-4">{intl.formatMessage(messages.title)}</h1>
     </>
   );
@@ -42,7 +57,7 @@ export default function CatalogPage() {
         {header}
         <CatalogStatus
           failure={failure}
-          isPending={catalog.isPending}
+          isPending={!navigation.scopeError && catalog.isPending}
           isFetching={catalog.isFetching}
           retry={retry}
         />

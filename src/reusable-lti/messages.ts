@@ -351,4 +351,9 @@ export default defineMessages({
     defaultMessage: 'Configuration pages',
     description: 'Accessible label for catalog pagination navigation.',
   },
+  courseRunPagination: {
+    id: 'reusable-lti.courseRunPagination',
+    defaultMessage: 'Course run pages',
+    description: 'Accessible label for pagination inside the Select Course Run dialog.',
+  },
 });

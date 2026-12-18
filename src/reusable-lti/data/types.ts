@@ -122,6 +122,8 @@ export interface ScopeOption {
   label: string;
 }
 
+export type PickerOrdering = 'display_name' | '-display_name' | 'created' | '-created';
+
 export interface CourseRunScopeOption extends ScopeOption {
   org: string;
   course: string;

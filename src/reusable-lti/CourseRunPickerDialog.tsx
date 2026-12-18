@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Button,
   Card,
   Col,
   Dropdown,
   Icon,
   IconButton,
   ModalDialog,
+  Pagination,
   SearchField,
   Stack,
 } from '@openedx/paragon';
@@ -16,13 +18,13 @@ import {
   OpenInFull,
 } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
+import { usePickerCourses } from './data/apiHooks';
 import { CourseRunScopeOption } from './data/types';
 import {
   CourseRunFilter,
   CourseRunSort,
-  matchesCourseRun,
-  matchesCourseRunFilter,
-  sortCourseRuns,
+  SEARCH_DEBOUNCE_MS,
+  courseRunSortOrdering,
 } from './scopeOptions';
 import messages from './messages';
 
@@ -66,32 +68,66 @@ function ToolbarDropdown<T extends string>({ id, label, selected, options, onSel
   );
 }
 
-export default function CourseRunPickerDialog({ isOpen, runs, selectedValue, onSelect, onClose }: {
+export default function CourseRunPickerDialog({ isOpen, selectedValue, onSelect, onClose }: {
   isOpen: boolean;
-  runs: CourseRunScopeOption[];
   selectedValue?: string;
   onSelect: (run: CourseRunScopeOption) => void;
   onClose: () => void;
 }) {
   const intl = useIntl();
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [filter, setFilter] = useState<CourseRunFilter>('active');
   const [sort, setSort] = useState<CourseRunSort>('az');
+  const [page, setPage] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const query = usePickerCourses(
+    {
+      search: appliedSearch || undefined,
+      status: filter,
+      ordering: courseRunSortOrdering[sort],
+      page,
+    },
+    { enabled: isOpen, keepPreviousData: true },
+  );
+  const runs = query.data?.courses ?? [];
+  const count = query.data?.count ?? 0;
+  const numPages = query.data?.numPages ?? 0;
+  const isLoaded = Boolean(query.data) && !query.isError;
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      const nextSearch = search.trim();
+      if (nextSearch !== appliedSearch) {
+        setAppliedSearch(nextSearch);
+        setPage(1);
+      }
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timeout);
+  }, [search, appliedSearch]);
 
   const close = () => {
     setSearch('');
+    setAppliedSearch('');
     setFilter('active');
     setSort('az');
+    setPage(1);
     setIsFullscreen(false);
     onClose();
   };
-  const visibleRuns = useMemo(() =>
-    sortCourseRuns(
-      runs
-        .filter(run => matchesCourseRunFilter(run, filter) && matchesCourseRun(run, search)),
-      sort,
-    ), [runs, filter, search, sort]);
+  const changeFilter = (nextFilter: CourseRunFilter) => {
+    setFilter(nextFilter);
+    setPage(1);
+  };
+  const changeSort = (nextSort: CourseRunSort) => {
+    setSort(nextSort);
+    setPage(1);
+  };
+  const clearSearch = () => {
+    setSearch('');
+    setAppliedSearch('');
+    setPage(1);
+  };
 
   const filterOptions: ToolbarOption<CourseRunFilter>[] = [
     { value: 'active', label: intl.formatMessage(messages.activeRuns) },
@@ -144,8 +180,11 @@ export default function CourseRunPickerDialog({ isOpen, runs, selectedValue, onS
               placeholder={intl.formatMessage(messages.searchCourseRuns)}
               value={search}
               onChange={setSearch}
-              onSubmit={() => {}}
-              onClear={() => setSearch('')}
+              onSubmit={() => {
+                setAppliedSearch(search.trim());
+                setPage(1);
+              }}
+              onClear={clearSearch}
             />
           </Col>
           <ToolbarDropdown<CourseRunFilter>
@@ -153,21 +192,39 @@ export default function CourseRunPickerDialog({ isOpen, runs, selectedValue, onS
             label={intl.formatMessage(messages.filterCourseRuns)}
             selected={filter}
             options={filterOptions}
-            onSelect={setFilter}
+            onSelect={changeFilter}
           />
           <ToolbarDropdown<CourseRunSort>
             id="lti-run-sort"
             label={intl.formatMessage(messages.sortCourseRuns)}
             selected={sort}
             options={sortOptions}
-            onSelect={setSort}
+            onSelect={changeSort}
           />
           <span className="text-muted small" aria-live="polite">
-            {intl.formatMessage(messages.courseRunCount, { count: visibleRuns.length })}
+            {intl.formatMessage(messages.courseRunCount, { count })}
           </span>
         </Stack>
         <Stack direction="vertical" gap={3} className="overflow-auto flex-grow-1 p-1">
-          {visibleRuns.map(run => (
+          {query.isPending && !query.data && (
+            <p className="text-muted my-3" role="status">
+              {intl.formatMessage(messages.loadingScopeOptions)}
+            </p>
+          )}
+          {query.isError && (
+            <div className="my-3" role="alert">
+              <p className="mb-1 text-danger">{intl.formatMessage(messages.scopeOptionsError)}</p>
+              <Button
+                size="sm"
+                variant="link"
+                className="p-0"
+                onClick={() => void query.refetch()}
+              >
+                {intl.formatMessage(messages.retry)}
+              </Button>
+            </div>
+          )}
+          {isLoaded && runs.map(run => (
             <Card
               key={run.value}
               as="button"
@@ -190,10 +247,19 @@ export default function CourseRunPickerDialog({ isOpen, runs, selectedValue, onS
               </Card.Body>
             </Card>
           ))}
-          {visibleRuns.length === 0 && (
+          {isLoaded && runs.length === 0 && (
             <p className="text-muted my-3" role="status">
               {intl.formatMessage(messages.noMatchingCourseRuns)}
             </p>
+          )}
+          {isLoaded && numPages > 1 && (
+            <Pagination
+              className="d-flex justify-content-center"
+              pageCount={numPages}
+              currentPage={page}
+              onPageSelect={setPage}
+              paginationLabel={intl.formatMessage(messages.courseRunPagination)}
+            />
           )}
         </Stack>
       </Stack>

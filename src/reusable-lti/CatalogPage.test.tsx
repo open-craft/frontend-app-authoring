@@ -20,7 +20,7 @@ import { reusableLtiQueryKeys } from './data/apiHooks';
 import { DEFAULT_CATALOG_QUERY } from './useCatalogNavigation';
 import { AdminWrapper, CatalogPage } from '.';
 import { getReusableConfigurationsUrl } from './data/api';
-import { getReusableLtiScopesUrl } from './data/scopePicker';
+import { getPickerCoursesUrl } from './data/scopePicker';
 import { empty, page, row } from './data/api.mocks';
 
 jest.mock('@src/header', () => ({ __esModule: true, default: () => <header /> }));
@@ -47,7 +47,15 @@ const startStudioSignIn = () => {
 
 beforeEach(() => {
   ({ axiosMock, queryClient } = initializeMocks());
-  axiosMock.onGet(getReusableLtiScopesUrl()).reply(200, { orgs: [], runs: [] });
+  axiosMock.onGet(getPickerCoursesUrl()).reply(200, {
+    count: 1,
+    num_pages: 1,
+    current_page: 1,
+    start: 0,
+    next: null,
+    previous: null,
+    results: { courses: [], visible_orgs: [] },
+  });
   resetStudioLoginRedirect();
 });
 

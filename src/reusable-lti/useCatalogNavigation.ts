@@ -1,7 +1,8 @@
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { debounce } from 'lodash';
 import { useStateWithUrlSearchParam } from '@src/hooks';
-import { useReusableLtiScopes } from './data/apiHooks';
+import { reusableLtiQueryKeys, usePickerCourses } from './data/apiHooks';
 import { CatalogQuery, CatalogScope, CourseRunScopeOption } from './data/types';
 
 const SEARCH_DEBOUNCE_MS = 400;
@@ -49,20 +50,20 @@ const parseOrderingFilter = (value: string | null): OrderingFilter | undefined =
 
 const resolveScope = (
   org: string,
-  courseKey: string,
   orgs: string[],
-  runs: CourseRunScopeOption[],
+  run: CourseRunScopeOption | undefined,
 ): CatalogScope => {
-  const run = courseKey ? runs.find(candidate => candidate.value === courseKey) : undefined;
-  if (run && (!org || org === run.org || !orgs.includes(org))) {
+  const sameOrg = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+  const selectedOrg = org ? orgs.find(candidate => sameOrg(candidate, org)) : undefined;
+  if (run && (!org || !selectedOrg || sameOrg(selectedOrg, run.org))) {
     return {
       kind: 'course-run',
       organization: { value: run.org, label: run.org },
       courseRun: run,
     };
   }
-  if (org && orgs.includes(org)) {
-    return { kind: 'organization', organization: { value: org, label: org } };
+  if (selectedOrg) {
+    return { kind: 'organization', organization: { value: selectedOrg, label: selectedOrg } };
   }
   return INITIAL_SCOPE;
 };
@@ -72,7 +73,7 @@ export const useCatalogNavigation = () => {
   const [count, setCount] = useState<number | undefined>(undefined);
   const searchFieldRef = useRef<HTMLDivElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
-  const scopesQuery = useReusableLtiScopes();
+  const queryClient = useQueryClient();
 
   const [org, setOrg] = useStateWithUrlSearchParam<string>(
     '',
@@ -86,13 +87,19 @@ export const useCatalogNavigation = () => {
     value => value?.trim() || undefined,
     value => value?.trim() || undefined,
   );
-  const scope = resolveScope(
-    org,
-    courseKey,
-    scopesQuery.data?.orgs ?? [],
-    scopesQuery.data?.runs ?? [],
-  );
-  const scopeReady = !(org || courseKey) || !scopesQuery.isPending;
+  const hasCourseKey = Boolean(courseKey);
+  const scopeQueryResult = usePickerCourses(hasCourseKey ? { courseKey } : { ordering: 'display_name' });
+  const orgs = scopeQueryResult.data?.orgs ?? [];
+  const lookupRun = hasCourseKey
+    ? scopeQueryResult.data?.courses.find(candidate => candidate.value === courseKey)
+    : undefined;
+  const scope = resolveScope(org, orgs, lookupRun);
+  const needsScopeLookup = Boolean(org || courseKey);
+  const scopeReady = !needsScopeLookup || scopeQueryResult.isSuccess;
+  const scopeError = needsScopeLookup && scopeQueryResult.isError;
+  const retryScope = () => {
+    void scopeQueryResult.refetch();
+  };
 
   const [search, setSearch] = useStateWithUrlSearchParam<string>(
     '',
@@ -228,6 +235,15 @@ export const useCatalogNavigation = () => {
       setCourseKey('');
       setOrg(nextScope.organization.value);
     } else {
+      queryClient.setQueryData(
+        reusableLtiQueryKeys.pickerCourses({ courseKey: nextScope.courseRun.value }),
+        {
+          orgs,
+          courses: [nextScope.courseRun],
+          count: 1,
+          numPages: 1,
+        },
+      );
       setOrg(nextScope.courseRun.org);
       setCourseKey(nextScope.courseRun.value);
     }
@@ -254,6 +270,11 @@ export const useCatalogNavigation = () => {
     query,
     scope,
     scopeReady,
+    scopeError,
+    retryScope,
+    orgs,
+    orgsPending: scopeQueryResult.isPending,
+    orgsError: scopeQueryResult.isError,
     count,
     filters,
     resultsHeadingRef,

@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { isConfirmedStudioSessionError, isStudioUnauthorizedError } from '@src/generic/studio-login-redirect';
 import {
@@ -7,14 +7,15 @@ import {
   getReusableConfigurations,
   updateReusableConfiguration,
 } from './api';
-import { getReusableLtiScopes } from './scopePicker';
+import { getPickerCourses, pickerCoursesParameters, PickerCoursesQuery } from './scopePicker';
 import { CatalogFailure, CatalogQuery, UpdateConfigurationInput } from './types';
 
 export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
   lists: () => [...reusableLtiQueryKeys.all, 'list'] as const,
   list: (query: CatalogQuery = {}) => [...reusableLtiQueryKeys.lists(), catalogParameters(query)] as const,
-  scopes: () => [...reusableLtiQueryKeys.all, 'scopes'] as const,
+  pickerCourses: (query: PickerCoursesQuery = {}) =>
+    [...reusableLtiQueryKeys.all, 'pickerCourses', pickerCoursesParameters(query)] as const,
 };
 
 export function catalogFailure(error: unknown, query: CatalogQuery = {}): CatalogFailure {
@@ -47,10 +48,18 @@ export const useReusableCatalog = (query: CatalogQuery = {}, enabled = true) =>
     enabled,
   });
 
-export const useReusableLtiScopes = () =>
+export const usePickerCourses = (
+  query: PickerCoursesQuery = {},
+  options?: {
+    enabled?: boolean;
+    keepPreviousData?: boolean;
+  },
+) =>
   useQuery({
-    queryKey: reusableLtiQueryKeys.scopes(),
-    queryFn: () => getReusableLtiScopes(),
+    queryKey: reusableLtiQueryKeys.pickerCourses(query),
+    queryFn: () => getPickerCourses(query),
+    enabled: options?.enabled ?? true,
+    placeholderData: options?.keepPreviousData ? keepPreviousData : undefined,
     staleTime: 5 * 60_000,
     retry: false,
   });

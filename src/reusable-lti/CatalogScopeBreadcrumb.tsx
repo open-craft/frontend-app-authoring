@@ -1,10 +1,10 @@
-import { ReactNode, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Breadcrumb, Button, Dropdown, Menu, SearchField } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
-import { useReusableLtiScopes } from './data/apiHooks';
+import { usePickerCourses } from './data/apiHooks';
 import { CatalogScope, CourseRunScopeOption } from './data/types';
 import CourseRunPickerDialog from './CourseRunPickerDialog';
-import { matchesCourseRun } from './scopeOptions';
+import { SEARCH_DEBOUNCE_MS } from './scopeOptions';
 import messages from './messages';
 
 function ScopeOptionsStatus({ isPending, isError, onRetry }: {
@@ -95,13 +95,10 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
 }
 
 function CourseRunScopePicker(
-  { runs, selectedOrg, selectedRun, isPending, isError, onRetry, onSelectRun, onSelectAll, onBrowseAll }: {
-    runs: CourseRunScopeOption[];
+  { orgs, selectedOrg, selectedRun, onSelectRun, onSelectAll, onBrowseAll }: {
+    orgs: string[];
     selectedOrg?: string;
     selectedRun?: CourseRunScopeOption;
-    isPending: boolean;
-    isError: boolean;
-    onRetry: () => void;
     onSelectRun: (run: CourseRunScopeOption) => void;
     onSelectAll: () => void;
     onBrowseAll: () => void;
@@ -109,18 +106,21 @@ function CourseRunScopePicker(
 ) {
   const intl = useIntl();
   const [search, setSearch] = useState('');
-  const isLoaded = !isPending && !isError;
-
-  const scopeRuns = useMemo(
-    () => (selectedOrg ? runs.filter(run => run.org === selectedOrg) : runs),
-    [runs, selectedOrg],
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const query = usePickerCourses(
+    { org: selectedOrg, search: appliedSearch || undefined, ordering: 'display_name' },
+    { enabled: isOpen },
   );
-  const visibleRuns = useMemo(
-    () => scopeRuns.filter(run => matchesCourseRun(run, search)),
-    [scopeRuns, search],
-  );
+  const runs = query.data?.courses ?? [];
+  const isLoaded = Boolean(query.data) && !query.isError;
 
-  if (isLoaded && runs.length <= 1) {
+  useEffect(() => {
+    const timeout = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timeout);
+  }, [search]);
+
+  if (isLoaded && !appliedSearch && orgs.length <= 1 && (query.data?.count ?? 0) <= 1) {
     return (
       <span
         className="d-inline-block text-primary"
@@ -131,9 +131,11 @@ function CourseRunScopePicker(
     );
   }
 
-  const handleToggle = (isOpen: boolean) => {
-    if (isOpen) {
+  const handleToggle = (isNowOpen: boolean) => {
+    setIsOpen(isNowOpen);
+    if (isNowOpen) {
       setSearch('');
+      setAppliedSearch('');
     }
   };
 
@@ -156,7 +158,7 @@ function CourseRunScopePicker(
             placeholder={intl.formatMessage(messages.searchCourseRuns)}
             value={search}
             onChange={setSearch}
-            onSubmit={() => {}}
+            onSubmit={() => setAppliedSearch(search.trim())}
             onClear={() => setSearch('')}
           />
         </div>
@@ -165,7 +167,11 @@ function CourseRunScopePicker(
           aria-label={intl.formatMessage(messages.courseRunScope)}
           className="bg-transparent shadow-none p-0"
         >
-          <ScopeOptionsStatus isPending={isPending} isError={isError} onRetry={onRetry} />
+          <ScopeOptionsStatus
+            isPending={query.isPending && !query.data}
+            isError={query.isError}
+            onRetry={() => void query.refetch()}
+          />
           {isLoaded && (
             <>
               {!search.trim() && (
@@ -178,18 +184,21 @@ function CourseRunScopePicker(
                   {intl.formatMessage(messages.allCourseRuns)}
                 </Dropdown.Item>
               )}
-              {visibleRuns.map(run => (
+              {runs.map(run => (
                 <Dropdown.Item
                   key={run.value}
                   role="menuitemradio"
                   aria-checked={selectedRun?.value === run.value}
                   className={selectedRun?.value === run.value ? 'active' : undefined}
-                  onClick={() => onSelectRun(run)}
+                  onClick={() => {
+                    setIsOpen(false);
+                    onSelectRun(run);
+                  }}
                 >
                   {run.label}
                 </Dropdown.Item>
               ))}
-              {visibleRuns.length === 0 && (
+              {runs.length === 0 && (
                 <div className="px-3 py-1 small text-muted" role="status">
                   {intl.formatMessage(messages.noMatchingCourseRuns)}
                 </div>
@@ -216,15 +225,23 @@ function ScopeBreadcrumbItem({ className, children, content }: ScopeBreadcrumbIt
   return <div className={className}>{content ?? children}</div>;
 }
 
-export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
+export default function CatalogScopeBreadcrumb({
+  scope,
+  onChangeScope,
+  orgs,
+  orgsPending,
+  orgsError,
+  onRetryOrgs,
+}: {
   scope: CatalogScope;
   onChangeScope: (scope: CatalogScope) => void;
+  orgs: string[];
+  orgsPending: boolean;
+  orgsError: boolean;
+  onRetryOrgs: () => void;
 }) {
   const intl = useIntl();
-  const scopesQuery = useReusableLtiScopes();
   const [isBrowseOpen, setIsBrowseOpen] = useState(false);
-  const orgs = scopesQuery.data?.orgs ?? [];
-  const runs = scopesQuery.data?.runs ?? [];
   const selectedOrg = scope.kind === 'learning-site' ? undefined : scope.organization.value;
   const selectedRun = scope.kind === 'course-run' ? scope.courseRun : undefined;
   const learningSiteLabel = intl.formatMessage(messages.learningSite);
@@ -271,11 +288,9 @@ export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
         <OrganizationScopePicker
           orgs={orgs}
           selected={selectedOrg}
-          isPending={scopesQuery.isPending}
-          isError={scopesQuery.isError}
-          onRetry={() => {
-            void scopesQuery.refetch();
-          }}
+          isPending={orgsPending}
+          isError={orgsError}
+          onRetry={onRetryOrgs}
           onChange={selectOrganization}
         />
       ),
@@ -284,14 +299,9 @@ export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
       label: selectedRun?.label ?? intl.formatMessage(messages.allCourseRuns),
       content: (
         <CourseRunScopePicker
-          runs={runs}
+          orgs={orgs}
           selectedOrg={selectedOrg}
           selectedRun={selectedRun}
-          isPending={scopesQuery.isPending}
-          isError={scopesQuery.isError}
-          onRetry={() => {
-            void scopesQuery.refetch();
-          }}
           onSelectRun={selectRun}
           onSelectAll={selectAllCourseRuns}
           onBrowseAll={() => setIsBrowseOpen(true)}
@@ -310,7 +320,6 @@ export default function CatalogScopeBreadcrumb({ scope, onChangeScope }: {
       />
       <CourseRunPickerDialog
         isOpen={isBrowseOpen}
-        runs={runs}
         selectedValue={selectedRun?.value}
         onSelect={selectRun}
         onClose={() => setIsBrowseOpen(false)}
