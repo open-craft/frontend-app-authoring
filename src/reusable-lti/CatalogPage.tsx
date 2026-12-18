@@ -79,6 +79,8 @@ export default function CatalogPage() {
   const page = resultsShown ? catalog.data : undefined;
   const hasActiveFilters = Boolean(navigation.query.search || navigation.query.contextType || navigation.query.status);
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
+  const isScopedEmpty = !isFilteredEmpty && navigation.scope.kind !== 'learning-site';
+  const emptyMessage = isFilteredEmpty ? messages.empty : isScopedEmpty ? messages.scopedEmpty : messages.noApps;
   const pageCount = Math.ceil((page?.count ?? navigation.count ?? 0) / CATALOG_PAGE_SIZE);
   const showPager = pageCount > 1 && resultsShown;
 
@@ -119,7 +121,7 @@ export default function CatalogPage() {
       )}
       {page && !page.results.length && (
         <div className="text-center my-5" role="status">
-          <p className="h4">{intl.formatMessage(isFilteredEmpty ? messages.empty : messages.noApps)}</p>
+          <p className="h4">{intl.formatMessage(emptyMessage)}</p>
           {isFilteredEmpty && (
             <Button variant="primary" onClick={navigation.clearFilters}>
               {intl.formatMessage(messages.clearFilters)}

@@ -141,6 +141,11 @@ export default defineMessages({
     defaultMessage: 'No LTI apps yet.',
     description: 'Empty unfiltered catalog page.',
   },
+  scopedEmpty: {
+    id: 'reusable-lti.scopedEmpty',
+    defaultMessage: 'No apps found. Try selecting a different organization or course run.',
+    description: 'Empty catalog page for an organization or course run scope without active filters.',
+  },
   clearFilters: {
     id: 'reusable-lti.clearFilters',
     defaultMessage: 'Clear filters',

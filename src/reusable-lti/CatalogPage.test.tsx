@@ -277,6 +277,79 @@ it('shows empty states and clears filters', async () => {
   expect(screen.queryByText(/not available on this site/)).not.toBeInTheDocument();
 });
 
+it.each([
+  ['organization', '?org=edX', []],
+  ['course run', '?course_key=' + encodeURIComponent('course-v1:edX+CS101+2026'), [{
+    course_key: 'course-v1:edX+CS101+2026',
+    org: 'edX',
+    number: 'CS101',
+    run: '2026',
+    display_name: 'Introduction to Programming',
+    is_active: true,
+    created: '2026-01-01T09:00:00Z',
+  }]],
+])('shows the scoped empty state without clear filters for %s scope', async (_label, query, courses) => {
+  axiosMock.resetHandlers();
+  axiosMock.onGet(getPickerCoursesUrl()).reply(200, {
+    count: courses.length,
+    num_pages: 1,
+    current_page: 1,
+    start: 0,
+    next: null,
+    previous: null,
+    results: { courses, visible_orgs: ['edX'] },
+  });
+  axiosMock.onGet(url()).reply(200, empty);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+    {
+      routerProps: { initialEntries: [`/lti/configurations${query}`] },
+    },
+  );
+
+  expect(
+    await screen.findByText(
+      'No apps found. Try selecting a different organization or course run.',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  expect(screen.queryByText('No LTI apps yet.')).not.toBeInTheDocument();
+});
+
+it.each([
+  ['search', '?org=edX&search=missing'],
+  ['status', '?org=edX&status=active'],
+  ['context', '?org=edX&context_type=organization'],
+])('keeps Clear filters ahead of the scoped empty state for %s', async (_label, query) => {
+  axiosMock.resetHandlers();
+  axiosMock.onGet(getPickerCoursesUrl()).reply(200, {
+    count: 0,
+    num_pages: 1,
+    current_page: 1,
+    start: 0,
+    next: null,
+    previous: null,
+    results: { courses: [], visible_orgs: ['edX'] },
+  });
+  axiosMock.onGet(url()).reply(200, empty);
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+    {
+      routerProps: { initialEntries: [`/lti/configurations${query}`] },
+    },
+  );
+
+  expect(await screen.findByText('No apps match your filters.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  expect(screen.queryByText(
+    'No apps found. Try selecting a different organization or course run.',
+  )).not.toBeInTheDocument();
+});
+
 it('applies a search still waiting in the debounce to page one, and discards one another control clears', async () => {
   jest.useFakeTimers();
   try {
