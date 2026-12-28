@@ -88,7 +88,6 @@ function ContextLabel({ row, placement, truncate = false, className }: {
       <span
         role="group"
         aria-label={tooltip}
-        tabIndex={0}
         className={classNames('d-flex align-items-center', className)}
       >
         <Icon
@@ -114,7 +113,7 @@ function CreatedDate({ row, compact = false }: { row: CatalogRow; compact?: bool
       placement="top"
       overlay={<Tooltip id={tooltipId}>{label}</Tooltip>}
     >
-      <span role="group" aria-label={label} tabIndex={0} className="d-flex align-items-center text-nowrap">
+      <span role="group" aria-label={label} className="d-flex align-items-center text-nowrap">
         <Icon
           src={EditCalendar}
           size={compact ? 'xs' : 'md'}

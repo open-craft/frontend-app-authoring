@@ -22,6 +22,20 @@ beforeEach(() => {
   initializeMocks();
 });
 
+it.each(['list', 'grid'] as const)('skips static card metadata when tabbing in %s view', async view => {
+  render(
+    <>
+      <button type="button">Before results</button>
+      <CatalogResults rows={[baseRow]} view={view} />
+      <button type="button">After results</button>
+    </>,
+  );
+
+  screen.getByRole('button', { name: 'Before results' }).focus();
+  await userEvent.tab();
+  expect(screen.getByRole('button', { name: 'After results' })).toHaveFocus();
+});
+
 it('shows the owner fallback in list and grid views and the site label in grid view', () => {
   const longName = 'A long LTI app name that wraps across multiple lines in the grid card header';
   const longNameRow: CatalogRow = { ...baseRow, name: longName };
@@ -63,6 +77,7 @@ it('uses the optional context name as the owner label in list and grid views', a
   const shortOwner = screen.getByRole('group', { name: 'Configured for course: Introductory Courses' });
   expect(shortOwner).toHaveTextContent('Introductory Courses');
   const longOwner = screen.getByRole('group', { name: 'Configured for course: Chemistry Fundamentals' });
+  expect(longOwner).toHaveTextContent('Chemistry Fundamenta…');
   expect(screen.getAllByText('Shared tool description')).toHaveLength(1);
   expect(screen.queryByText('Course')).not.toBeInTheDocument();
 
