@@ -35,7 +35,7 @@ export function catalogParameters(query: CatalogQuery = {}) {
   };
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export class MalformedResponseError extends Error {}

@@ -6,17 +6,17 @@ import { CatalogPage, CatalogQuery, CatalogView } from './data/types';
 import { CatalogFilterControls } from './useCatalogNavigation';
 import messages from './messages';
 
-type FilterOption = {
-  value: string;
+type FilterOption<T extends string> = {
+  value: T;
   label: string;
 };
 
-function FilterDropdown({ id, label, selected, options, onSelect, icon, size, disabled = false }: {
+function FilterDropdown<T extends string>({ id, label, selected, options, onSelect, icon, size, disabled = false }: {
   id: string;
   label: string;
   selected: string;
-  options: FilterOption[];
-  onSelect: (value: string) => void;
+  options: readonly FilterOption<T>[];
+  onSelect: (value: T) => void;
   icon?: ComponentType;
   size?: 'sm';
   disabled?: boolean;
@@ -72,21 +72,21 @@ const CatalogFilters = ({
   const intl = useIntl();
 
   // Figma's level filter maps to the three backed context types; site remains reachable through All Apps.
-  const contextOptions: FilterOption[] = [
+  const contextOptions = [
     { value: '', label: intl.formatMessage(messages.allApps) },
     { value: 'course', label: intl.formatMessage(messages.courseLevel) },
     { value: 'organization', label: intl.formatMessage(messages.orgLevel) },
-  ];
-  const statusOptions: FilterOption[] = [
+  ] as const;
+  const statusOptions = [
     { value: '', label: intl.formatMessage(messages.allStatus) },
     { value: 'active', label: intl.formatMessage(messages.activeStatus) },
     { value: 'inactive', label: intl.formatMessage(messages.inactiveStatus) },
-  ];
-  const sortOptions: FilterOption[] = [
+  ] as const;
+  const sortOptions = [
     { value: 'recent', label: intl.formatMessage(messages.recent) },
     { value: 'name', label: intl.formatMessage(messages.nameAsc) },
     { value: 'updated', label: intl.formatMessage(messages.updated) },
-  ];
+  ] as const;
   const contextLocked = Boolean(query.courseKey);
   const contextValue = contextLocked ? 'course' : (query.contextType ?? '');
   const statusValue = query.status ?? '';
@@ -115,7 +115,7 @@ const CatalogFilters = ({
             options={contextOptions}
             icon={FilterList}
             disabled={contextLocked}
-            onSelect={value => onChange({ contextType: (value || undefined) as CatalogQuery['contextType'] })}
+            onSelect={value => onChange({ contextType: value || undefined })}
           />
           <FilterDropdown
             id="lti-status-filter"
@@ -123,7 +123,7 @@ const CatalogFilters = ({
             selected={statusValue}
             options={statusOptions}
             icon={FilterList}
-            onSelect={value => onChange({ status: (value || undefined) as CatalogQuery['status'] })}
+            onSelect={value => onChange({ status: value || undefined })}
           />
         </Stack>
         <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center justify-content-end ml-auto">
@@ -139,7 +139,7 @@ const CatalogFilters = ({
             options={sortOptions}
             icon={ImportExport}
             size="sm"
-            onSelect={value => onChange({ ordering: value as CatalogQuery['ordering'] })}
+            onSelect={value => onChange({ ordering: value })}
           />
           <IconButton
             src={GridView}

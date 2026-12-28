@@ -6,6 +6,7 @@ import {
   catalogParameters,
   createReusableConfiguration,
   getReusableConfigurations,
+  isRecord,
   updateReusableConfiguration,
 } from './api';
 import { getPickerCourses, pickerCoursesParameters, PickerCoursesQuery } from './scopePicker';
@@ -18,9 +19,6 @@ export const reusableLtiQueryKeys = {
   pickerCourses: (query: PickerCoursesQuery = {}) =>
     [...reusableLtiQueryKeys.all, 'pickerCourses', pickerCoursesParameters(query)] as const,
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isDrfDetailError = (error: unknown): boolean => {
   if (!isAxiosError(error)) {

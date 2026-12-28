@@ -1,6 +1,6 @@
 import { getConfig } from '@edx/frontend-platform';
 import { getAuthenticatedHttpClient } from '@edx/frontend-platform/auth';
-import { MalformedResponseError } from './api';
+import { isRecord, MalformedResponseError } from './api';
 import { CourseRunScopeOption, PickerOrdering } from './types';
 
 export interface PickerCoursesQuery {
@@ -21,9 +21,6 @@ export interface PickerCoursesPage {
 }
 
 export const getPickerCoursesUrl = () => `${getConfig().STUDIO_BASE_URL}/api/contentstore/v4/home/courses/`;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim());
 
@@ -93,7 +90,7 @@ export async function getPickerCourses(query: PickerCoursesQuery = {}): Promise<
     throw new MalformedResponseError('Unexpected Studio course picker response');
   }
   return {
-    orgs: results.visible_orgs as string[],
+    orgs: results.visible_orgs,
     courses: results.courses.map(parseCourseRun),
     count: data.count,
     numPages: data.num_pages,

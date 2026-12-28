@@ -79,14 +79,13 @@ export default function CatalogPage() {
   const page = resultsShown ? catalog.data : undefined;
   const hasActiveFilters = Boolean(navigation.query.search || navigation.query.contextType || navigation.query.status);
   const isFilteredEmpty = hasActiveFilters || Boolean(page?.count);
-  const isScopedEmpty = !isFilteredEmpty && navigation.scope.kind !== 'learning-site';
-  const emptyMessage = isFilteredEmpty ? messages.empty : isScopedEmpty ? messages.scopedEmpty : messages.noApps;
+  const emptyMessage = isFilteredEmpty
+    ? messages.empty
+    : navigation.scope.kind !== 'learning-site'
+    ? messages.scopedEmpty
+    : messages.noApps;
   const pageCount = Math.ceil((page?.count ?? navigation.count ?? 0) / CATALOG_PAGE_SIZE);
   const showPager = pageCount > 1 && resultsShown;
-
-  const selectPage = (number: number) => {
-    navigation.selectPage(number, page?.count);
-  };
 
   return (
     <>
@@ -115,7 +114,7 @@ export default function CatalogPage() {
           className="d-flex justify-content-center"
           pageCount={pageCount}
           currentPage={navigation.query.page ?? 1}
-          onPageSelect={selectPage}
+          onPageSelect={number => navigation.selectPage(number, page?.count)}
           paginationLabel={intl.formatMessage(messages.pagination)}
         />
       )}
