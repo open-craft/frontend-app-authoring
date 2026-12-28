@@ -25,15 +25,19 @@ function AppIconTile() {
   );
 }
 
-function ConfigName({ row, view, children }: { row: CatalogRow; view: CatalogView; children?: ReactNode; }) {
+function ConfigName({ row, stretch = false, children }: {
+  row: CatalogRow;
+  stretch?: boolean;
+  children?: ReactNode;
+}) {
   const intl = useIntl();
   return (
-    <div className={classNames('d-flex', view === 'list' ? 'align-items-center' : 'align-items-start')}>
+    <div className={classNames('d-flex', stretch ? 'align-items-start' : 'align-items-center')}>
       <AppIconTile />
       <div
         className={classNames(
           'ml-3 overflow-hidden d-flex flex-column justify-content-center flex-grow-1',
-          view === 'grid' && 'align-self-stretch',
+          stretch && 'align-self-stretch',
         )}
       >
         <h3 className="h4 mb-0 text-break">{nameLabel(row, intl)}</h3>
@@ -65,26 +69,27 @@ function truncateContextLabel(label: string): string {
   return `${graphemes.slice(0, LIST_CONTEXT_LABEL_MAX_CHARS).join('')}…`;
 }
 
-function ContextLabel({ row, view }: { row: CatalogRow; view: CatalogView; }) {
+function ContextLabel({ row, placement, truncate = false, className }: {
+  row: CatalogRow;
+  placement: 'top' | 'bottom';
+  truncate?: boolean;
+  className?: string;
+}) {
   const intl = useIntl();
   const tooltipId = useId();
   const fullLabel = contextLabel(row, intl);
-  const label = view === 'list' ? truncateContextLabel(fullLabel) : fullLabel;
+  const label = truncate ? truncateContextLabel(fullLabel) : fullLabel;
   const tooltip = contextTooltip(row, intl);
-  const isList = view === 'list';
   return (
     <OverlayTrigger
-      placement={isList ? 'bottom' : 'top'}
+      placement={placement}
       overlay={<Tooltip id={tooltipId}>{tooltip}</Tooltip>}
     >
       <span
         role="group"
         aria-label={tooltip}
         tabIndex={0}
-        className={classNames(
-          'd-flex align-items-center',
-          view === 'grid' && 'pgn__card-footer-text vertical overflow-hidden',
-        )}
+        className={classNames('d-flex align-items-center', className)}
       >
         <Icon
           src={contextIcon(row)}
@@ -97,7 +102,7 @@ function ContextLabel({ row, view }: { row: CatalogRow; view: CatalogView; }) {
   );
 }
 
-function CreatedDate({ row, view }: { row: CatalogRow; view: CatalogView; }) {
+function CreatedDate({ row, compact = false }: { row: CatalogRow; compact?: boolean; }) {
   const intl = useIntl();
   const tooltipId = useId();
   if (!row.isActive) {
@@ -112,46 +117,47 @@ function CreatedDate({ row, view }: { row: CatalogRow; view: CatalogView; }) {
       <span role="group" aria-label={label} tabIndex={0} className="d-flex align-items-center text-nowrap">
         <Icon
           src={EditCalendar}
-          size={view === 'list' ? 'md' : 'xs'}
-          className={view === 'list' ? 'mr-2 flex-shrink-0' : 'mr-1 flex-shrink-0'}
+          size={compact ? 'xs' : 'md'}
+          className={classNames('flex-shrink-0', compact ? 'mr-1' : 'mr-2')}
         />
-        <span className={view === 'grid' ? 'small' : undefined}>{intl.formatDate(row.createdAt)}</span>
+        <span className={classNames({ small: compact })}>{intl.formatDate(row.createdAt)}</span>
       </span>
     </OverlayTrigger>
   );
 }
 
-function CatalogCard({ row, view }: { row: CatalogRow; view: CatalogView; }) {
-  if (view === 'list') {
-    return (
-      <Card className="h-100">
-        <Card.Section>
-          <Row className="align-items-lg-center">
-            <Col xs={12} lg={8} className="mb-3 mb-lg-0">
-              <ConfigName row={row} view="list">
-                <AppDescription row={row} className="mt-1 text-truncate" />
-              </ConfigName>
-            </Col>
-            <Col xs={12} lg={2} className="mb-3 mb-lg-0 overflow-hidden">
-              <ContextLabel row={row} view="list" />
-            </Col>
-            <Col className="mb-0" xs={12} lg={2}>
-              <CreatedDate row={row} view="list" />
-            </Col>
-          </Row>
-        </Card.Section>
-      </Card>
-    );
-  }
+function ListCard({ row }: { row: CatalogRow; }) {
   return (
     <Card className="h-100">
-      <Card.Header title={<ConfigName row={row} view="grid" />} />
+      <Card.Section>
+        <Row className="align-items-lg-center">
+          <Col xs={12} lg={8} className="mb-3 mb-lg-0">
+            <ConfigName row={row}>
+              <AppDescription row={row} className="mt-1 text-truncate" />
+            </ConfigName>
+          </Col>
+          <Col xs={12} lg={2} className="mb-3 mb-lg-0 overflow-hidden">
+            <ContextLabel row={row} placement="bottom" truncate />
+          </Col>
+          <Col className="mb-0" xs={12} lg={2}>
+            <CreatedDate row={row} />
+          </Col>
+        </Row>
+      </Card.Section>
+    </Card>
+  );
+}
+
+function GridCard({ row }: { row: CatalogRow; }) {
+  return (
+    <Card className="h-100">
+      <Card.Header title={<ConfigName row={row} stretch />} />
       <Card.Section>
         <AppDescription row={row} className="mb-3" />
       </Card.Section>
       <Card.Footer>
-        <ContextLabel row={row} view="grid" />
-        <CreatedDate row={row} view="grid" />
+        <ContextLabel row={row} placement="top" className="pgn__card-footer-text vertical overflow-hidden" />
+        <CreatedDate row={row} compact />
       </Card.Footer>
     </Card>
   );
@@ -162,10 +168,14 @@ export default function CatalogResults({ rows, view }: {
   view: CatalogView;
 }) {
   const intl = useIntl();
+  const isList = view === 'list';
+  const ResultCard = isList ? ListCard : GridCard;
+  const columnSizes = isList ? { xs: 12 } : { xs: 12, sm: 6, md: 4, lg: 3 };
+
   return (
     <section aria-label={intl.formatMessage(messages.resultsHeading)}>
-      <CardGrid columnSizes={view === 'list' ? { xs: 12 } : { xs: 12, sm: 6, md: 4, lg: 3 }}>
-        {rows.map(row => <CatalogCard key={row.configId} row={row} view={view} />)}
+      <CardGrid columnSizes={columnSizes}>
+        {rows.map(row => <ResultCard key={row.configId} row={row} />)}
       </CardGrid>
     </section>
   );
