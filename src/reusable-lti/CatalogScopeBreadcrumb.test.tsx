@@ -551,3 +551,84 @@ it('keeps exactly one LTI Apps title while loading and on error', async () => {
   expect(await screen.findByText('You do not have access to reusable LTI configurations.')).toBeInTheDocument();
   expect(screen.getAllByRole('heading', { name: 'LTI Apps', level: 1 })).toHaveLength(1);
 });
+
+it('returns focus to the scope trigger after selecting and clearing org or course run', async () => {
+  mockPicker(['edX', 'MITx'], [edxRun, edxMathRun, mitRun]);
+  axiosMock.onGet(url()).reply(200, { count: 3, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  const orgTrigger = within(scopeNav).getByRole('button', { name: 'Organization' });
+  const runTrigger = within(scopeNav).getByRole('button', { name: 'Course run' });
+  const chooseWithKeyboard = async (trigger: HTMLElement, name: string) => {
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitemradio', { name });
+    item.focus();
+    await userEvent.keyboard('{Enter}');
+  };
+
+  await userEvent.click(orgTrigger);
+  await userEvent.click(await screen.findByRole('menuitemradio', { name: 'edX' }));
+  await waitFor(() => expect(orgTrigger).toHaveTextContent('edX'));
+  expect(orgTrigger).toHaveFocus();
+
+  await userEvent.click(runTrigger);
+  await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Introduction to Programming' }));
+  await waitFor(() => expect(runTrigger).toHaveTextContent('Introduction to Programming'));
+  expect(runTrigger).toHaveFocus();
+
+  await userEvent.click(runTrigger);
+  await userEvent.click(await screen.findByRole('menuitemradio', { name: 'All Course Runs' }));
+  await waitFor(() => expect(runTrigger).toHaveTextContent('All Course Runs'));
+  expect(runTrigger).toHaveFocus();
+
+  await chooseWithKeyboard(orgTrigger, 'All Orgs');
+  await waitFor(() => expect(orgTrigger).toHaveTextContent('All Orgs'));
+  expect(orgTrigger).toHaveFocus();
+
+  await chooseWithKeyboard(orgTrigger, 'MITx');
+  await waitFor(() => expect(orgTrigger).toHaveTextContent('MITx'));
+  expect(orgTrigger).toHaveFocus();
+
+  await chooseWithKeyboard(runTrigger, 'Biology Foundations');
+  await waitFor(() => expect(runTrigger).toHaveTextContent('Biology Foundations'));
+  expect(runTrigger).toHaveFocus();
+
+  await chooseWithKeyboard(runTrigger, 'All Course Runs');
+  await waitFor(() => expect(runTrigger).toHaveTextContent('All Course Runs'));
+  expect(runTrigger).toHaveFocus();
+});
+
+it('keeps Escape and modal focus behavior when closing the scope pickers', async () => {
+  mockPicker(['edX', 'MITx'], [edxRun, edxMathRun, mitRun]);
+  axiosMock.onGet(url()).reply(200, { count: 3, next: null, previous: null, results: [row] });
+  render(
+    <AdminWrapper>
+      <CatalogPage />
+    </AdminWrapper>,
+  );
+  await screen.findByRole('region', { name: 'App results' });
+  const scopeNav = screen.getByRole('navigation', { name: 'App scope' });
+  const runTrigger = within(scopeNav).getByRole('button', { name: 'Course run' });
+
+  await userEvent.click(runTrigger);
+  await screen.findByRole('menuitemradio', { name: 'Introduction to Programming' });
+  expect(runTrigger).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(runTrigger).toHaveAttribute('aria-expanded', 'false'));
+  expect(runTrigger).toHaveFocus();
+
+  await userEvent.click(runTrigger);
+  const browse = await screen.findByRole('menuitem', { name: 'Browse all course runs…' });
+  await userEvent.click(browse);
+  const dialog = await screen.findByRole('dialog', { name: 'Select Course Run' });
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Course Run' })).not.toBeInTheDocument());
+  await waitFor(() => expect(browse).toHaveFocus());
+});

@@ -1,5 +1,5 @@
 import { ComponentType } from 'react';
-import { Dropdown, Icon, IconButton, SearchField, Stack } from '@openedx/paragon';
+import { Button, Dropdown, Icon, SearchField, Stack } from '@openedx/paragon';
 import { FilterList, GridView, ImportExport, ListView } from '@openedx/paragon/icons';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { CatalogPage, CatalogQuery, CatalogView } from './data/types';
@@ -141,20 +141,24 @@ const CatalogFilters = ({
             size="sm"
             onSelect={value => onChange({ ordering: value })}
           />
-          <IconButton
-            src={GridView}
-            alt={intl.formatMessage(messages.grid)}
+          <Button
+            variant={view === 'grid' ? 'primary' : 'tertiary'}
+            className="rounded-circle p-2"
+            aria-label={intl.formatMessage(messages.grid)}
             aria-pressed={view === 'grid'}
-            isActive={view === 'grid'}
             onClick={() => onViewChange('grid')}
-          />
-          <IconButton
-            src={ListView}
-            alt={intl.formatMessage(messages.list)}
+          >
+            <Icon src={GridView} />
+          </Button>
+          <Button
+            variant={view === 'list' ? 'primary' : 'tertiary'}
+            className="rounded-circle p-2"
+            aria-label={intl.formatMessage(messages.list)}
             aria-pressed={view === 'list'}
-            isActive={view === 'list'}
             onClick={() => onViewChange('list')}
-          />
+          >
+            <Icon src={ListView} />
+          </Button>
         </Stack>
       </Stack>
     </>

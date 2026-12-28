@@ -104,15 +104,21 @@ it('serves the default catalog from one request and keeps filters through paging
   expect(catalogRequests()).toHaveLength(1);
   // Recently Added is the list frame's default, so the first request states it rather than relying on the server.
   expect(catalogRequests()[0].params).toMatchObject({ ordering: '-created_at', page: 1 });
-  await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
-  expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
+  const gridButton = screen.getByRole('button', { name: 'Grid view' });
+  gridButton.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(gridButton).toHaveFocus();
+  expect(gridButton).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /View details/ })).not.toBeInTheDocument();
   expect(screen.getByRole('group', { name: `Configured for course: ${longCourseName}` }))
     .toHaveTextContent(longCourseName);
   expect(catalogRequests()).toHaveLength(1);
-  await userEvent.click(screen.getByRole('button', { name: 'List view' }));
-  expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+  const listButton = screen.getByRole('button', { name: 'List view' });
+  listButton.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(listButton).toHaveFocus();
+  expect(listButton).toHaveAttribute('aria-pressed', 'true');
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search apps' }), 'shared');
   expect(await screen.findByText('Search only')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Filter apps: All Apps/ }));

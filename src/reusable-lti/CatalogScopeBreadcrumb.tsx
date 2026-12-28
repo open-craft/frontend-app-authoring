@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Breadcrumb, Button, Dropdown, Menu, SearchField } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { usePickerCourses } from './data/apiHooks';
@@ -39,7 +39,13 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
   onChange: (org: string | null) => void;
 }) {
   const intl = useIntl();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const isLoaded = !isPending && !isError;
+
+  const choose = (org: string | null) => {
+    triggerRef.current?.focus();
+    onChange(org);
+  };
 
   if (isLoaded && orgs.length <= 1) {
     return (
@@ -52,6 +58,7 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
   return (
     <Dropdown>
       <Dropdown.Toggle
+        ref={triggerRef}
         id="lti-organization-scope-picker"
         variant="link"
         className="p-0 align-baseline text-primary-700 mr-2"
@@ -72,7 +79,7 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
                 role="menuitemradio"
                 aria-checked={!selected}
                 className={!selected ? 'active' : undefined}
-                onClick={() => onChange(null)}
+                onClick={() => choose(null)}
               >
                 {intl.formatMessage(messages.allOrganizations)}
               </Dropdown.Item>
@@ -82,7 +89,7 @@ function OrganizationScopePicker({ orgs, selected, isPending, isError, onRetry, 
                   role="menuitemradio"
                   aria-checked={selected === org}
                   className={selected === org ? 'active' : undefined}
-                  onClick={() => onChange(org)}
+                  onClick={() => choose(org)}
                 >
                   {org}
                 </Dropdown.Item>
@@ -109,6 +116,7 @@ function CourseRunScopePicker(
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const query = usePickerCourses(
     { org: selectedOrg, search: appliedSearch || undefined, ordering: 'display_name' },
     { enabled: isOpen },
@@ -132,6 +140,7 @@ function CourseRunScopePicker(
     );
   }
 
+  const focusTrigger = () => triggerRef.current?.focus();
   const handleToggle = (isNowOpen: boolean) => {
     setIsOpen(isNowOpen);
     if (isNowOpen) {
@@ -143,6 +152,7 @@ function CourseRunScopePicker(
   return (
     <Dropdown onToggle={handleToggle}>
       <Dropdown.Toggle
+        ref={triggerRef}
         id="lti-course-run-scope-picker"
         variant="link"
         className="p-0 align-baseline text-primary-700"
@@ -180,7 +190,10 @@ function CourseRunScopePicker(
                   role="menuitemradio"
                   aria-checked={!selectedRun}
                   className={!selectedRun ? 'active' : undefined}
-                  onClick={onSelectAll}
+                  onClick={() => {
+                    focusTrigger();
+                    onSelectAll();
+                  }}
                 >
                   {intl.formatMessage(messages.allCourseRuns)}
                 </Dropdown.Item>
@@ -193,6 +206,7 @@ function CourseRunScopePicker(
                   className={selectedRun?.value === run.value ? 'active' : undefined}
                   onClick={() => {
                     setIsOpen(false);
+                    focusTrigger();
                     onSelectRun(run);
                   }}
                 >
@@ -271,7 +285,8 @@ export default function CatalogScopeBreadcrumb({
 
   const breadcrumbLinks = [
     {
-      label: learningSiteLabel,
+      // Breadcrumb keys its items by label; stable labels keep the pickers mounted so focus returns to their triggers.
+      label: 'learning-site',
       content: (
         <Button
           variant="link"
@@ -284,7 +299,7 @@ export default function CatalogScopeBreadcrumb({
       ),
     },
     {
-      label: selectedOrg ?? intl.formatMessage(messages.allOrganizations),
+      label: 'organization',
       content: (
         <OrganizationScopePicker
           orgs={orgs}
@@ -297,7 +312,7 @@ export default function CatalogScopeBreadcrumb({
       ),
     },
     {
-      label: selectedRun?.label ?? intl.formatMessage(messages.allCourseRuns),
+      label: 'course-run',
       content: (
         <CourseRunScopePicker
           orgs={orgs}
