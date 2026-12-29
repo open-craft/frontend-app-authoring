@@ -122,7 +122,7 @@ function CourseRunScopePicker(
     { enabled: isOpen },
   );
   const runs = query.data?.courses ?? [];
-  const isLoaded = Boolean(query.data) && !query.isError;
+  const isLoaded = query.isSuccess;
 
   useEffect(() => {
     const timeout = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
@@ -179,7 +179,7 @@ function CourseRunScopePicker(
           className="bg-transparent shadow-none p-0"
         >
           <ScopeOptionsStatus
-            isPending={query.isPending && !query.data}
+            isPending={query.isPending}
             isError={query.isError}
             onRetry={() => void query.refetch()}
           />

@@ -94,74 +94,72 @@ const CatalogFilters = ({
   const shown = page?.results.length ?? 0;
 
   return (
-    <>
-      <Stack direction="horizontal" gap={3} className="flex-wrap align-items-center mb-3">
-        <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center flex-grow-1">
-          <div ref={controls.searchFieldRef}>
-            <SearchField
-              className="w-100"
-              label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
-              placeholder={intl.formatMessage(messages.searchPlaceholder)}
-              value={controls.search}
-              onChange={controls.onSearchChange}
-              onSubmit={controls.onSearchSubmit}
-              onClear={controls.onSearchClear}
-            />
-          </div>
-          <FilterDropdown
-            id="lti-context-filter"
-            label={intl.formatMessage(messages.filterApps)}
-            selected={contextValue}
-            options={contextOptions}
-            icon={FilterList}
-            disabled={contextLocked}
-            onSelect={value => onChange({ contextType: value || undefined })}
+    <Stack direction="horizontal" gap={3} className="flex-wrap align-items-center mb-3">
+      <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center flex-grow-1">
+        <div ref={controls.searchFieldRef}>
+          <SearchField
+            className="w-100"
+            label={<span className="sr-only">{intl.formatMessage(messages.search)}</span>}
+            placeholder={intl.formatMessage(messages.searchPlaceholder)}
+            value={controls.search}
+            onChange={controls.onSearchChange}
+            onSubmit={controls.onSearchSubmit}
+            onClear={controls.onSearchClear}
           />
-          <FilterDropdown
-            id="lti-status-filter"
-            label={intl.formatMessage(messages.filterStatus)}
-            selected={statusValue}
-            options={statusOptions}
-            icon={FilterList}
-            onSelect={value => onChange({ status: value || undefined })}
-          />
-        </Stack>
-        <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center justify-content-end ml-auto">
-          {!!page?.count && (
-            <span className="text-muted small" role="status">
-              {intl.formatMessage(messages.showingCount, { shown, count: page.count })}
-            </span>
-          )}
-          <FilterDropdown
-            id="lti-sort-filter"
-            label={intl.formatMessage(messages.ordering)}
-            selected={sortValue}
-            options={sortOptions}
-            icon={ImportExport}
-            size="sm"
-            onSelect={value => onChange({ ordering: value })}
-          />
-          <Button
-            variant={view === 'grid' ? 'primary' : 'tertiary'}
-            className="rounded-circle p-2"
-            aria-label={intl.formatMessage(messages.grid)}
-            aria-pressed={view === 'grid'}
-            onClick={() => onViewChange('grid')}
-          >
-            <Icon src={GridView} />
-          </Button>
-          <Button
-            variant={view === 'list' ? 'primary' : 'tertiary'}
-            className="rounded-circle p-2"
-            aria-label={intl.formatMessage(messages.list)}
-            aria-pressed={view === 'list'}
-            onClick={() => onViewChange('list')}
-          >
-            <Icon src={ListView} />
-          </Button>
-        </Stack>
+        </div>
+        <FilterDropdown
+          id="lti-context-filter"
+          label={intl.formatMessage(messages.filterApps)}
+          selected={contextValue}
+          options={contextOptions}
+          icon={FilterList}
+          disabled={contextLocked}
+          onSelect={value => onChange({ contextType: value || undefined })}
+        />
+        <FilterDropdown
+          id="lti-status-filter"
+          label={intl.formatMessage(messages.filterStatus)}
+          selected={statusValue}
+          options={statusOptions}
+          icon={FilterList}
+          onSelect={value => onChange({ status: value || undefined })}
+        />
       </Stack>
-    </>
+      <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center justify-content-end ml-auto">
+        {!!page?.count && (
+          <span className="text-muted small" role="status">
+            {intl.formatMessage(messages.showingCount, { shown, count: page.count })}
+          </span>
+        )}
+        <FilterDropdown
+          id="lti-sort-filter"
+          label={intl.formatMessage(messages.ordering)}
+          selected={sortValue}
+          options={sortOptions}
+          icon={ImportExport}
+          size="sm"
+          onSelect={value => onChange({ ordering: value })}
+        />
+        <Button
+          variant={view === 'grid' ? 'primary' : 'tertiary'}
+          className="rounded-circle p-2"
+          aria-label={intl.formatMessage(messages.grid)}
+          aria-pressed={view === 'grid'}
+          onClick={() => onViewChange('grid')}
+        >
+          <Icon src={GridView} />
+        </Button>
+        <Button
+          variant={view === 'list' ? 'primary' : 'tertiary'}
+          className="rounded-circle p-2"
+          aria-label={intl.formatMessage(messages.list)}
+          aria-pressed={view === 'list'}
+          onClick={() => onViewChange('list')}
+        >
+          <Icon src={ListView} />
+        </Button>
+      </Stack>
+    </Stack>
   );
 };
 

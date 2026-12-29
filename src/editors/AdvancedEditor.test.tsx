@@ -10,7 +10,7 @@ import {
   fireEvent,
 } from '../testUtils';
 import { LibraryBlock } from '../library-authoring/LibraryBlock';
-import modalHeaderActionsMessages from '../generic/modal-header-actions/messages';
+import modalHeaderActionsMessages from '@src/generic/modal-header-actions/messages';
 import AdvancedEditor from './AdvancedEditor';
 
 jest.mock('./containers/EditorContainer', () => ({

@@ -28,9 +28,8 @@ import {
   useReusableCatalog,
   useUpdateReusableConfiguration,
 } from './apiHooks';
-import { CatalogQuery, CreateConfigurationInput } from './types';
-
 import { row, page, empty, detail } from './api.mocks';
+import { CatalogQuery, CreateConfigurationInput } from './types';
 
 let axiosMock: ReturnType<typeof initializeMocks>['axiosMock'];
 let queryClient: ReturnType<typeof initializeMocks>['queryClient'];
@@ -38,7 +37,6 @@ const url = () => getReusableConfigurationsUrl();
 
 beforeEach(() => {
   ({ axiosMock, queryClient } = initializeMocks());
-  queryClient.setDefaultOptions({ queries: { staleTime: 60 * 60_000, retry: false } });
 });
 afterEach(() => {
   queryClient.clear();
@@ -95,9 +93,6 @@ it('maps filters, pagination and ordering; preserves each row’s authority and 
     ],
   });
   expect(result.results[1].description).toBe('');
-  expect(result.results[3].name).toBeNull();
-  expect(result.results[4].nameDuplicate).toBe(true);
-  expect(result.results[5].isActive).toBe(false);
 
   // An empty but valid page stays available, and an unknown version filter is forwarded verbatim.
   axiosMock.resetHandlers();

@@ -8,12 +8,15 @@ import {
 } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+/** The orders the course list can be shown in. */
+export const COURSE_LIST_ORDERS = ['display_name', '-display_name', '-created', 'created'] as const;
+
 /** The filters, ordering and page of the course list. */
 export interface CourseListParams {
   currentPage: number;
   pageSize: number;
   search: string;
-  order: string;
+  order: typeof COURSE_LIST_ORDERS[number];
   archivedOnly?: boolean;
   activeOnly?: boolean;
 }
@@ -26,9 +29,6 @@ export const courseListParamsDefault: CourseListParams = {
   archivedOnly: undefined,
   activeOnly: undefined,
 };
-
-/** The orders the course list can be shown in. */
-export const COURSE_LIST_ORDERS = ['display_name', '-display_name', '-created', 'created'];
 
 interface CourseListContextData {
   params: CourseListParams;
@@ -50,7 +50,7 @@ const paramsFromUrl = (searchParams: URLSearchParams, defaults: CourseListParams
     ...defaults,
     currentPage: Number.isInteger(page) && page > 0 ? page : defaults.currentPage,
     search: searchParams.get('search')?.trim() ?? defaults.search,
-    order: order && COURSE_LIST_ORDERS.includes(order) ? order : defaults.order,
+    order: COURSE_LIST_ORDERS.find(candidate => candidate === order) ?? defaults.order,
     archivedOnly: searchParams.get('archived_only') === 'true' || undefined,
     activeOnly: searchParams.get('active_only') === 'true' || undefined,
   };
@@ -82,20 +82,11 @@ interface Props {
   children: React.ReactNode;
   /** Overrides of the default parameters, such as a bigger page size. Read once. */
   initialParams?: Partial<CourseListParams>;
-  /**
-   * Keep the parameters (all but the page size) in the query string of the page URL, as `search`, `order`,
-   * `archived_only`, `active_only` and `page`, instead of in this component. The URL is then the only place
-   * that holds them: a link to it shows the same list, and the filter controls follow it.
-   */
+  /** Keep all parameters except the page size in the page URL instead of local state. */
   paramsInUrl?: boolean;
 }
 
-/**
- * Holds the course list parameters (filters, ordering, page) for the
- * `CoursesList` below it. Each page that shows a course list starts from the
- * defaults (or from its URL, with `paramsInUrl`), and with a freshly loaded
- * list. Each change of the parameters loads the list again.
- */
+/** Holds the course list parameters for the course list below it, in local state or the page URL. */
 export const CourseListProvider = ({ children, initialParams, paramsInUrl = false }: Props) => {
   const defaultsRef = useRef({ ...courseListParamsDefault, ...initialParams });
   const [localParams, setLocalParams] = useState<CourseListParams>(defaultsRef.current);
@@ -154,10 +145,7 @@ export const useCourseListParams = (): CourseListContextData => {
   return ctx;
 };
 
-/**
- * The organization in the page URL (`?org=edX`, set by the organization
- * filter), which also filters the course list, as a query string.
- */
+/** The organization filter in the page URL, as a query string. */
 export const useCourseListUrlQuery = () => {
   const [searchParams] = useSearchParams();
   const org = searchParams.get('org');

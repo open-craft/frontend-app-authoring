@@ -15,11 +15,9 @@ export default function CatalogPage() {
   const intl = useIntl();
   const navigation = useCatalogNavigation();
   const [view, setView] = useState<CatalogView>('list');
-  // A latch: the controls appear with the first page and then stay mounted, which is what preserves
-  // the search, filters and page through a refresh, including a refused one.
+  // Keep the controls mounted after the first page so refreshes preserve search, filters and page.
   const [hasLoadedCatalog, setHasLoadedCatalog] = useState(false);
-  // The only catalog request follows the query on screen, so a background refresh of a list the
-  // user has navigated away from can neither answer for this view nor unmount it.
+  // Wait for any URL scope to validate before requesting the catalog.
   const catalog = useReusableCatalog(navigation.query, navigation.scopeReady);
   const failure = catalog.isError ? catalogFailure(catalog.error, navigation.query) : undefined;
   const retry = () => {
@@ -57,8 +55,7 @@ export default function CatalogPage() {
       </div>
     ) :
     null;
-  // Before the first page there is nothing to control, so a slow or denied direct visit shows the
-  // status alone instead of an empty toolbar.
+  // Before the first page there is nothing to control, so show the status alone.
   if (!hasLoadedCatalog) {
     return (
       <>

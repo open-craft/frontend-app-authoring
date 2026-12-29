@@ -10,7 +10,7 @@ import {
   updateReusableConfiguration,
 } from './api';
 import { getPickerCourses, pickerCoursesParameters, PickerCoursesQuery } from './scopePicker';
-import { CatalogFailure, CatalogQuery, PickerOrdering, UpdateConfigurationInput } from './types';
+import { CatalogFailure, CatalogQuery, UpdateConfigurationInput } from './types';
 
 export const reusableLtiQueryKeys = {
   all: ['reusableLti'] as const,
@@ -32,16 +32,15 @@ export function catalogFailure(error: unknown, query: CatalogQuery = {}): Catalo
   if (isConfirmedStudioSessionError(error)) {
     return { state: 'unavailable' };
   }
-  if (isStudioUnauthorizedError(error) || (isAxiosError(error) && error.response?.status === 403)) {
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  if (isStudioUnauthorizedError(error) || status === 403) {
     return { state: 'unauthorized' };
   }
-  if (isAxiosError(error)) {
-    if (error.response?.status === 404) {
-      if ((query.page ?? 1) > 1 && isDrfDetailError(error)) {
-        return { state: 'invalidPage' };
-      }
-      return { state: 'unsupported' };
+  if (status === 404) {
+    if ((query.page ?? 1) > 1 && isDrfDetailError(error)) {
+      return { state: 'invalidPage' };
     }
+    return { state: 'unsupported' };
   }
   return { state: 'unavailable' };
 }
@@ -82,7 +81,7 @@ export const usePickerCourseList = (params: CourseListParams) =>
     {
       search: params.search || undefined,
       status: params.activeOnly ? 'active' : params.archivedOnly ? 'archived' : undefined,
-      ordering: params.order as PickerOrdering,
+      ordering: params.order,
       page: params.currentPage,
     },
     { keepPreviousData: true },

@@ -1,5 +1,5 @@
 import { useCourseListParams, useCourseListUrlQuery } from '@src/generic/course-list';
-import { useStudioHomeCoursesV2 } from '../../data/apiHooks';
+import { useStudioHomeCoursesV2 } from '@src/studio-home/data/apiHooks';
 
 export {
   COURSE_LIST_ORDERS,

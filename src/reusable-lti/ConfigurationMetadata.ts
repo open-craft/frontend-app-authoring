@@ -20,10 +20,7 @@ export const contextIcon = (row: CatalogRow) => {
 };
 
 const contextName = (row: CatalogRow): string | null => {
-  if (typeof row.context?.name !== 'string') {
-    return null;
-  }
-  const name = row.context.name.trim();
+  const name = row.context?.name?.trim();
   return name || null;
 };
 

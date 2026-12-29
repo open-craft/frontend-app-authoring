@@ -29,7 +29,7 @@ function CourseRunPickerDialogBody({ selectedValue, onSelect, onClose }: {
   const runs = query.data?.courses ?? [];
   const count = query.data?.count ?? 0;
   const numPages = query.data?.numPages ?? 0;
-  const isLoaded = Boolean(query.data) && !query.isError;
+  const isLoaded = query.isSuccess;
 
   const cards = runs.map(run => ({
     id: run.value,
@@ -54,7 +54,7 @@ function CourseRunPickerDialogBody({ selectedValue, onSelect, onClose }: {
         total={count}
       />
       <Stack direction="vertical" gap={3} className="overflow-auto flex-grow-1 p-1">
-        {query.isPending && !query.data && (
+        {query.isPending && (
           <p className="text-muted my-3" role="status">
             {intl.formatMessage(messages.loadingScopeOptions)}
           </p>

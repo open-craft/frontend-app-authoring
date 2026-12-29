@@ -20,7 +20,7 @@ export type CatalogFilterControls = {
   searchFieldRef: RefObject<HTMLDivElement>;
 };
 
-/** The list frame opens on Recently Added; availability probes share this query so the catalog is fetched once. */
+/** The list frame opens on Recently Added. */
 export const DEFAULT_CATALOG_QUERY: CatalogQuery = { ordering: 'recent' };
 
 const INITIAL_SCOPE: CatalogScope = { kind: 'learning-site' };
@@ -55,7 +55,7 @@ const resolveScope = (
 ): CatalogScope => {
   const sameOrg = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
   const selectedOrg = org ? orgs.find(candidate => sameOrg(candidate, org)) : undefined;
-  if (run && (!org || !selectedOrg || sameOrg(selectedOrg, run.org))) {
+  if (run && (!selectedOrg || sameOrg(selectedOrg, run.org))) {
     return {
       kind: 'course-run',
       organization: { value: run.org, label: run.org },

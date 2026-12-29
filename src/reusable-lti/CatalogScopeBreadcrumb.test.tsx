@@ -63,19 +63,20 @@ type PickerParams = {
 };
 
 const pickerReply = (
-  config: { params?: unknown; },
+  config: { params?: PickerParams; },
   { orgs, runs }: { orgs: string[]; runs: RunFixture[]; },
 ): [number, unknown] => {
-  const params = (config.params ?? {}) as PickerParams;
+  const params = config.params ?? {};
   let filtered = [...runs];
   if (params.course_key) {
     filtered = filtered.filter(run => run.course_key === params.course_key);
   }
   if (params.org) {
-    filtered = filtered.filter(run => run.org.toLowerCase() === String(params.org).toLowerCase());
+    const org = params.org.toLowerCase();
+    filtered = filtered.filter(run => run.org.toLowerCase() === org);
   }
   if (params.search) {
-    const search = String(params.search).toLowerCase();
+    const search = params.search.toLowerCase();
     filtered = filtered.filter(run =>
       [run.display_name, run.org, run.number, run.run, run.course_key]
         .join(' ')
@@ -110,8 +111,8 @@ const pickerReply = (
       return (Date.parse(left.created) - Date.parse(right.created)) * direction;
     });
   }
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.page_size ?? 10);
+  const page = params.page ?? 1;
+  const pageSize = params.page_size ?? 10;
   const start = (page - 1) * pageSize;
   const courses = filtered.slice(start, start + pageSize);
   return [200, {
@@ -329,12 +330,13 @@ it('does not broaden a direct course scope when the scope lookup fails', async (
     },
   );
 
+  const catalogRequests = () => axiosMock.history.get.filter(request => request.url === url());
   expect(await screen.findByText('Options could not be loaded.')).toBeInTheDocument();
-  expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(0);
+  expect(catalogRequests()).toHaveLength(0);
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('region', { name: 'App results' })).toBeInTheDocument();
-  expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(1);
-  expect(axiosMock.history.get.filter(request => request.url === url())[0].params).toMatchObject({
+  expect(catalogRequests()).toHaveLength(1);
+  expect(catalogRequests()[0].params).toMatchObject({
     org: 'edX',
     course_key: edxRun.course_key,
   });

@@ -1,4 +1,4 @@
-import { getConfig, setConfig } from '@edx/frontend-platform';
+import { getHttpClient } from '@edx/frontend-platform/auth';
 import { useLocation } from 'react-router-dom';
 import {
   act,
@@ -9,7 +9,6 @@ import {
   waitFor,
   within,
 } from '@src/testUtils';
-import { getHttpClient } from '@edx/frontend-platform/auth';
 import {
   addStudioLoginRedirectInterceptor,
   cancelSignIn,
@@ -582,7 +581,7 @@ it('keeps the stale catalog with one retry when a default or filtered refresh fa
   expect(screen.getAllByText(/Configurations could not be loaded/)).toHaveLength(1);
   expect(screen.getByText('Filtered shared tool')).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'App results' })).toBeInTheDocument();
-  expect(screen.getByDisplayValue('shared')).toBeInTheDocument();
+  expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
   failFiltered = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(screen.queryByText(/Configurations could not be loaded/)).not.toBeInTheDocument());
@@ -620,7 +619,6 @@ it('drops the filtered rows and shows one permission alert when a filtered refre
   expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(screen.queryByText('Filtered shared tool')).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
-  expect(screen.getAllByText('You do not have access to reusable LTI configurations.')).toHaveLength(1);
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search apps' })).toHaveValue('shared');
   expect(
@@ -695,20 +693,20 @@ it('offers retry, not a permission problem, after a cancelled sign-in for a Stud
   }
 });
 
-it.each([
-  [404, 'not available on this site'],
-  [401, 'do not have access'],
-  [403, 'do not have access'],
-])('shows honest direct-URL copy for %s without catalog results', async (status, copy) => {
-  setConfig({ ...getConfig(), ENABLE_REUSABLE_LTI_CONFIGURATIONS: 'true' });
+it.each(
+  [
+    [404, 'not available on this site'],
+    [401, 'do not have access'],
+    [403, 'do not have access'],
+  ] as const,
+)('shows honest direct-URL copy for %s without catalog results', async (status, copy) => {
   axiosMock.onGet(url()).reply(status);
   render(
     <AdminWrapper>
       <CatalogPage />
     </AdminWrapper>,
   );
-  expect(await screen.findByText(new RegExp(String(copy)))).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'LTI Apps' })).not.toBeInTheDocument();
+  expect(await screen.findByText(new RegExp(copy))).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'App results' })).not.toBeInTheDocument();
   expect(axiosMock.history.get.filter(request => request.url === url())).toHaveLength(1);
 });

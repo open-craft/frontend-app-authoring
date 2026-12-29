@@ -49,7 +49,7 @@ function ConfigName({ row, stretch = false, children }: {
 }
 
 function AppDescription({ row, className }: { row: CatalogRow; className?: string; }) {
-  const description = row.description?.trim();
+  const description = row.description.trim();
   if (!description) {
     return null;
   }
