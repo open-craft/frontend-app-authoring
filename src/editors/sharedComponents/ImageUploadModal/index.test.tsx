@@ -56,9 +56,10 @@ describe('ImageUploadModal', () => {
         alt: settings.altText,
         width: settings.dimensions.width,
         height: settings.dimensions.height,
-        class: ''
+        class: '',
       };
-      const testImgTag = ({expected, settings}) => {
+      // eslint-disable-next-line @typescript-eslint/no-shadow
+      const testImgTag = ({ expected, settings }) => {
         const output = hooks.imgTag({
           settings,
           selection,
@@ -69,13 +70,14 @@ describe('ImageUploadModal', () => {
         expect(output).toEqual(`<img ${propsString(expected)} />`);
       };
       test.each([
-          [ settings, expected ],
-          [ {...settings, isDecorative: true}, {...expected, alt: ''} ],
-          [ {...settings, classList: []}, {...expected} ],
-          [ {...settings, classList: null}, {...expected} ],
-          [ {...settings, classList: undefined}, {...expected} ],
-          [ {...settings, classList: ['class1', 'class2']}, {...expected, class: 'class1 class2'} ],
-          [ {...settings, title: "some title"}, {...expected, title: 'some title'} ],
+        [settings, expected],
+        [{ ...settings, isDecorative: true }, { ...expected, alt: '' }],
+        [{ ...settings, classList: [] }, { ...expected }],
+        [{ ...settings, classList: null }, { ...expected }],
+        [{ ...settings, classList: undefined }, { ...expected }],
+        [{ ...settings, classList: ['class1', 'class2'] }, { ...expected, class: 'class1 class2' }],
+        [{ ...settings, title: 'some title' }, { ...expected, title: 'some title' }],
+        // eslint-disable-next-line @typescript-eslint/no-shadow
       ])('It returns a html string which matches an image tag', (settings, expected) => {
         testImgTag({ settings, expected });
       });

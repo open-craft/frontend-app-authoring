@@ -5,6 +5,7 @@ import './index.scss';
 import { Button, Image } from '@openedx/paragon';
 import { ArrowBackIos } from '@openedx/paragon/icons';
 import { ImageAdditionalSettingsSlot } from '@src/plugin-slots/ImageAdditionalSettingsSlot';
+// eslint-disable-next-line import/no-cycle
 import ImageSettingsModalSlot from '@src/plugin-slots/ImageSettingsModalSlot';
 import { Formik, FormikBag, useFormikContext } from 'formik';
 import React from 'react';
@@ -42,8 +43,7 @@ interface ImageSettingsModalProps extends ImageSettingsModalCommonProps {
 }
 
 export interface ImageSettingsModalFormProps<T extends ImageConfig = ImageConfig>
-  extends ImageSettingsModalCommonProps, ImageSettingsModalInternalProps
-{
+  extends ImageSettingsModalCommonProps, ImageSettingsModalInternalProps {
   initialValues: T;
   validationSchema: Yup.ObjectSchema<Record<string, any>>;
   handleSubmit: (values: T, actions: any) => void;
@@ -195,7 +195,9 @@ const ImageSettingsModal = ({
   });
 
   const handleSubmit = React.useCallback((value: ImageConfig, actions: FormikBag<ImageConfig, any>) => {
-    const { width, height, isDecorative, isLocked, ...imgAttrs } = value;
+    const {
+      width, height, isDecorative, isLocked, ...imgAttrs
+    } = value;
     saveToEditor({
       dimensions: {
         width,
