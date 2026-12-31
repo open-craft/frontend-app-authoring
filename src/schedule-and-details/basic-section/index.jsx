@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PluginSlot } from '@openedx/frontend-plugin-framework';
 import PropTypes from 'prop-types';
 import { useIntl, FormattedMessage } from '@edx/frontend-platform/i18n';
 import {
@@ -134,6 +135,7 @@ const BasicSection = ({
         {courseBasicInfo.map(renderBasicInfo)}
       </ul>
       {marketingEnabled ? renderPageBanner() : renderCoursePromotion()}
+      <PluginSlot id="org.openedx.frontend.authoring.page_banner.v1" />
     </section>
   );
 };
